@@ -1,0 +1,252 @@
+module fortdoc_model
+    !! A document as a tree of blocks: paragraphs of runs and tables of
+    !! cells, each run and paragraph with its effective properties after
+    !! defaults, styles, numbering and direct formatting, sections with
+    !! their page geometry, headers and footers, notes and comments, and
+    !! equations as fortmath math lists. Readers (Word, OpenDocument, TeX,
+    !! Typst) fill it; layouts, views and writers read it. Each run and
+    !! paragraph keeps the part and node it came from as an anchor for the
+    !! reader's edits.
+    use iso_fortran_env, only: int64
+    use fortstd, only: status_t, status_fail, STD_ERR_IO
+    use fortmath_list, only: math_arena_t
+    use fortdoc_props, only: rprops_t, pprops_t, tcprops_t, border_t, UNSET
+    implicit none
+    private
+
+    integer, parameter, public :: RUN_TEXT = 1, RUN_TAB = 2, RUN_BREAK = 3, RUN_PAGE_BREAK = 4, &
+        RUN_IMAGE = 5, RUN_BOX = 6, RUN_MATH = 7, RUN_COLUMN_BREAK = 8
+    integer, parameter, public :: BLOCK_PARA = 1, BLOCK_TABLE = 2
+    integer, parameter, public :: CHANGE_NONE = 0, CHANGE_INSERT = 1, CHANGE_DELETE = 2
+    integer, parameter, public :: VMERGE_NONE = 0, VMERGE_RESTART = 1, VMERGE_CONTINUE = 2
+
+    type, public :: run_t
+        integer :: kind = RUN_TEXT
+        character(len=:), allocatable :: text
+        type(rprops_t) :: rp
+        ! Anchor: the part (1 the main document) and its w:r element.
+        integer :: part = 1, node = 0
+        ! Images: part name and extent in EMU (914400 per inch).
+        character(len=:), allocatable :: image, link
+        integer(int64) :: cx = 0, cy = 0
+        logical :: floating = .false.
+        ! Anchored pictures: offsets in EMU from the frame named by `*_rel`
+        ! ("page", "margin", "column", "paragraph", ...), or an alignment
+        ! ("left", "center", "right", "top", "bottom") instead; the wrapping
+        ! ("none", "square", "tight", "through", "topAndBottom") and whether
+        ! the picture lies behind the text.
+        character(len=16) :: h_rel = "column", v_rel = "paragraph", h_align = "", v_align = ""
+        character(len=16) :: wrap = "none"
+        ! the side text wraps on ("bothSides", "left", "right", "largest")
+        ! and the space kept free around the picture, left, top, right and
+        ! bottom in EMU
+        character(len=16) :: wrap_side = "bothSides"
+        integer(int64) :: dist(4) = 0
+        integer(int64) :: h_off = 0, v_off = 0
+        logical :: behind = .false.
+        ! The result of a field that layout computes: "page", "numpages",
+        ! "sectionpages", else "".
+        character(len=12) :: field = ""
+        ! RUN_BOX, a shape or text box: fill and outline colour (0xRRGGBB, -1
+        ! none), outline width in EMU, text insets in EMU (left, top, right,
+        ! bottom), and the blocks of its text box; `box_node` and `box_part`
+        ! hold the text box's element until its paragraphs are read
+        integer :: fill = -1, line = -1
+        integer(int64) :: line_w = 0, insets(4) = [91440_int64, 45720_int64, 91440_int64, 45720_int64]
+        integer, allocatable :: blocks(:)
+        integer :: box_node = 0, box_part = 0
+        integer :: note = 0                 ! a footnote or endnote reference: its note
+        ! a shape of a group: its offset in EMU from the group's place
+        integer(int64) :: dx = 0, dy = 0
+        ! RUN_MATH: the head of its equation's math list in document_t%math,
+        ! and whether it is a display equation (a line of its own)
+        integer :: math = 0
+        logical :: display = .false.
+        ! a tracked change: CHANGE_INSERT or CHANGE_DELETE, by its author; the
+        ! comment whose range holds the run (index into docx_t%comments)
+        integer :: change = CHANGE_NONE
+        ! the first and last child element of the w:r that the run comes from
+        ! (its w:t elements, a w:tab, a w:drawing, ...), the span an edit
+        ! replaces; 0 for text that layout or numbering generates
+        integer :: t_first = 0, t_last = 0
+        character(len=64) :: author = ""
+        integer :: comment = 0
+        ! pictures: the cropped share of each edge (left, top, right, bottom)
+        ! in thousandths of a percent, from a:srcRect
+        integer :: crop(4) = 0
+    end type run_t
+
+    type, public :: comment_t
+        integer :: id = -1
+        character(len=64) :: author = ""
+        integer, allocatable :: blocks(:)
+    end type comment_t
+
+    type, public :: note_t
+        !! A footnote or endnote: its id in its part, number as referenced,
+        !! whether it is an endnote, and its blocks.
+        integer :: id = 0, number = 0
+        logical :: endnote = .false.
+        integer, allocatable :: blocks(:)
+    end type note_t
+
+    type, public :: para_t
+        type(pprops_t) :: pp
+        type(rprops_t) :: mark          ! properties of the paragraph's text before runs
+        integer :: first_run = 1, n_runs = 0, part = 1, node = 0
+        integer :: level = -1           ! outline level 0..8, -1 body text
+        character(len=:), allocatable :: label  ! list number or bullet
+        type(rprops_t) :: label_rp
+        integer :: label_indent = 0     ! twips from the left indent to the text
+        character(len=8) :: label_suffix = "tab", label_jc = "left"
+        ! the font the level gives its label when it draws it in another
+        ! (a Symbol or Wingdings bullet in the paragraph mark's font)
+        character(len=32) :: label_face = ""
+        logical :: in_box = .false.     ! in a text box, not the document's main text
+        ! the paragraph mark as a tracked change: CHANGE_DELETE joins the
+        ! paragraph with the next one once the change is accepted, when the
+        ! next one stands in the same container (`joins_next`)
+        integer :: mark_change = CHANGE_NONE
+        logical :: joins_next = .false.
+        ! the list the paragraph's number counts in (Word's abstract list,
+        ! ODF's list style), -1 for none
+        integer :: list = -1
+    end type para_t
+
+    integer, parameter, public :: WIDTH_AUTO = 0, WIDTH_TWIPS = 1, WIDTH_PCT = 2
+
+    type, public :: cell_t
+        !! `tc` holds the cell's effective properties after the table style,
+        !! its conditional formats and direct formatting: its four edges with
+        !! the table's outer or inside borders where the cell sets none, its
+        !! margins with the table's defaults, its fill and vertical alignment.
+        integer :: width = 0, span = 1, vmerge = VMERGE_NONE, fill = -1, node = 0
+        integer :: col = 1                  ! first grid column
+        type(tcprops_t) :: tc
+        integer, allocatable :: blocks(:)
+    end type cell_t
+
+    type, public :: row_t
+        type(cell_t), allocatable :: cells(:)
+        integer :: height = 0, node = 0
+        logical :: exact = .false., header = .false., cant_split = .false.
+    end type row_t
+
+    type, public :: table_t
+        integer, allocatable :: grid(:)
+        type(row_t), allocatable :: rows(:)
+        integer :: indent = 0, node = 0, part = 1, align = 0
+        ! Preferred width: WIDTH_TWIPS in twips, WIDTH_PCT in fiftieths of a percent.
+        integer :: width_type = WIDTH_AUTO, width = 0
+        logical :: fixed = .false.
+        type(tcprops_t) :: tc               ! table-wide borders and cell margins
+        ! w:tblpPr, a table floating at its own place with text around it:
+        ! the frames its x and y count from ("text", "margin", "page"), the
+        ! offsets in twips or an alignment ("left", "center", "right", "top",
+        ! "bottom", ...), and the space kept free left, top, right and bottom
+        logical :: floating = .false.
+        character(len=8) :: h_anchor = "text", v_anchor = "text", x_spec = "", y_spec = ""
+        integer :: x = 0, y = 0
+        integer :: from_text(4) = 0
+    end type table_t
+
+    type, public :: block_t
+        integer :: kind = BLOCK_PARA, index = 0
+    end type block_t
+
+    type, public :: section_t
+        ! A4 without w:pgSz, the European default.
+        integer :: page_w = 11906, page_h = 16838
+        integer :: top = 1440, bottom = 1440, left = 1440, right = 1440
+        integer :: header = 708, footer = 708
+        ! How the section starts ("nextPage", "continuous", "evenPage",
+        ! "oddPage", "nextColumn"), its columns and the space between them.
+        character(len=16) :: start = "nextPage"
+        integer :: columns = 1, column_space = 720
+        ! w:docGrid of type lines or linesAndChars: lines snap to multiples of
+        ! this pitch (twips), 0 without such a grid
+        integer :: line_pitch = 0
+        ! w:pgNumType: the first page number (UNSET: go on) and its format
+        integer :: page_start = UNSET
+        character(len=16) :: page_format = "decimal"
+        integer :: last_block = 0      ! last body block of the section
+        integer, allocatable :: header_blocks(:), footer_blocks(:)
+        character(len=:), allocatable :: header_part, footer_part
+        ! w:titlePg: the section's first page shows the "first" header and
+        ! footer (none when the section has none of that type)
+        logical :: title_page = .false.
+        integer, allocatable :: first_header_blocks(:), first_footer_blocks(:)
+        character(len=:), allocatable :: first_header_part, first_footer_part
+        ! headers and footers of even pages, when the settings ask for them
+        integer, allocatable :: even_header_blocks(:), even_footer_blocks(:)
+        character(len=:), allocatable :: even_header_part, even_footer_part
+        ! w:pgBorders: top, left, bottom, right, measured from the page's edge
+        ! (`border_from_text` false) or from the text
+        type(border_t) :: page_border(4)
+        logical :: border_from_text = .false.
+    end type section_t
+
+    type, public :: document_t
+        type(run_t), allocatable :: runs(:)
+        type(para_t), allocatable :: paras(:)
+        type(table_t), allocatable :: tables(:)
+        type(block_t), allocatable :: blocks(:)
+        integer :: n_runs = 0, n_paras = 0, n_tables = 0, n_blocks = 0
+        integer, allocatable :: body(:)
+        type(section_t), allocatable :: sections(:)
+        type(rprops_t) :: default_rp
+        type(pprops_t) :: default_pp
+        ! the theme's fonts, major (headings) and minor (body)
+        character(len=64) :: major_font = "", minor_font = ""
+        ! the theme's East Asian fonts, major (1) and minor (2): a:ea, then
+        ! those of the scripts Hans, Hant, Jpan and Hang
+        character(len=64) :: theme_ea(2, 5) = ""
+        ! the theme's complex-script fonts (a:cs), major and minor
+        character(len=64) :: theme_cs(2) = ""
+        ! the East Asian language of theme fonts
+        character(len=16) :: lang_ea = ""
+        ! theme colours dk1, lt1, dk2, lt2, accent1..6, hlink, folHlink (0xRRGGBB)
+        integer :: theme_colors(12) = [0, int(z'FFFFFF'), int(z'44546A'), int(z'E7E6E6'), &
+            int(z'4472C4'), int(z'ED7D31'), int(z'A5A5A5'), int(z'FFC000'), int(z'5B9BD5'), &
+            int(z'70AD47'), int(z'0563C1'), int(z'954F72')]
+        ! The font table: names with their alternative name and family class
+        ! ("roman", "swiss", "modern", "script", "decorative", "auto"),
+        ! with a Unicode and code page signature, with a PANOSE number not 0
+        character(len=64), allocatable :: font_names(:), font_alts(:), font_classes(:)
+        logical, allocatable :: font_sigs(:), font_panose(:)
+        type(note_t), allocatable :: notes(:)
+        integer :: n_notes = 0
+        type(comment_t), allocatable :: comments(:)
+        integer :: n_comments = 0
+        ! equations of all RUN_MATH runs
+        type(math_arena_t) :: math
+        ! Word's compatibility mode (15 for Word 2013 and later); before 15
+        ! a table's left edge sits a cell margin left of its indent.
+        integer :: compat = 12
+        integer :: default_tab = 720        ! twips between default tab stops
+        logical :: even_odd = .false.       ! different headers on even pages
+        ! automatic hyphenation: on, the hyphenation zone in twips (the space
+        ! a line may leave free before a word is hyphenated), capitals
+        ! excluded, and the most hyphens in a row (0 any number)
+        logical :: auto_hyphens = .false., no_caps_hyphens = .false.
+        integer :: hyphen_zone = 360, hyphen_limit = 0
+        ! HTML's automatic paragraph spacing switched off
+        logical :: no_html_spacing = .false.
+    contains
+        procedure :: image => document_image
+    end type document_t
+
+contains
+
+    subroutine document_image(self, name, data, st)
+        !! The bytes of picture `name`; a reader's document gives them from
+        !! its package, a document built in memory has none.
+        class(document_t), intent(in) :: self
+        character(*), intent(in) :: name
+        character(len=:), allocatable, intent(out) :: data
+        type(status_t), intent(out) :: st
+        data = ""
+        st = status_fail(STD_ERR_IO, "no picture " // name)
+    end subroutine document_image
+
+end module fortdoc_model

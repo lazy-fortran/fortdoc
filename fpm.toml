@@ -1,0 +1,20 @@
+name = "fortdoc"
+version = "0.1.0"
+license = "MIT"
+author = "Christopher Albert"
+maintainer = "albert@tugraz.at"
+copyright = "Copyright 2026, Christopher Albert"
+description = "The common document model of the lazy-fortran office stack: paragraphs, runs, tables, sections, notes and equations with their resolved properties"
+
+[build]
+auto-executables = false
+auto-tests = true
+
+[fortran]
+implicit-typing = false
+implicit-external = false
+source-form = "free"
+
+[dependencies]
+fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "77d04bdcdaf864cc1cda6db38113166ab55f15c4" }
+fortmath = { git = "https://github.com/lazy-fortran/fortmath.git", rev = "bacc71f2d35bae2cf5339f151f903b9e9a14640b" }
