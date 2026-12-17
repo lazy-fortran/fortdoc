@@ -270,6 +270,11 @@ module fortdoc_model
         ! the print area: first row, first column, last row, last column (0: the used range)
         integer :: area(4) = 0
         logical :: center_h = .false., center_v = .false.
+        ! the page header and footer in Excel's codes (&L, &C, &R sections;
+        ! &P page, &N pages, &A sheet, &D date, &T time, &F file, && an &)
+        character(len=:), allocatable :: header, footer
+        ! pages numbered across, then down (Excel's overThenDown)
+        logical :: across = .false.
     end type sheet_t
 
     type, public :: document_t
