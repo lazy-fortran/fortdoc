@@ -236,7 +236,116 @@ module fortdoc_model
         procedure :: image => document_image
     end type document_t
 
+    public :: doc_add_run, doc_add_para, doc_add_table, doc_add_block, doc_add_note, doc_add_section
+
 contains
+
+    integer function doc_add_run(d, kind, text, rp) result(k)
+        !! A new run of `kind` with its text and properties; its index.
+        class(document_t), intent(inout) :: d
+        integer, intent(in) :: kind
+        character(*), intent(in) :: text
+        type(rprops_t), intent(in) :: rp
+        type(run_t), allocatable :: grown(:)
+        if (.not. allocated(d%runs)) allocate (d%runs(256))
+        if (d%n_runs == size(d%runs)) then
+            allocate (grown(2 * d%n_runs))
+            grown(1:d%n_runs) = d%runs(1:d%n_runs)
+            call move_alloc(grown, d%runs)
+        end if
+        d%n_runs = d%n_runs + 1
+        k = d%n_runs
+        d%runs(k) = run_t(kind=kind, rp=rp)
+        d%runs(k)%text = text
+        d%runs(k)%link = ""
+        d%runs(k)%image = ""
+    end function doc_add_run
+
+    integer function doc_add_para(d, pp, mark) result(k)
+        !! A new paragraph with its properties and those of its mark, its runs
+        !! the ones added after it; its index.
+        class(document_t), intent(inout) :: d
+        type(pprops_t), intent(in) :: pp
+        type(rprops_t), intent(in) :: mark
+        type(para_t), allocatable :: grown(:)
+        if (.not. allocated(d%paras)) allocate (d%paras(64))
+        if (d%n_paras == size(d%paras)) then
+            allocate (grown(2 * d%n_paras))
+            grown(1:d%n_paras) = d%paras(1:d%n_paras)
+            call move_alloc(grown, d%paras)
+        end if
+        d%n_paras = d%n_paras + 1
+        k = d%n_paras
+        d%paras(k) = para_t(pp=pp, mark=mark, first_run=d%n_runs + 1)
+        d%paras(k)%label = ""
+    end function doc_add_para
+
+    integer function doc_add_table(d) result(k)
+        !! A new empty table; its index.
+        class(document_t), intent(inout) :: d
+        type(table_t), allocatable :: grown(:)
+        if (.not. allocated(d%tables)) allocate (d%tables(8))
+        if (d%n_tables == size(d%tables)) then
+            allocate (grown(2 * d%n_tables))
+            grown(1:d%n_tables) = d%tables(1:d%n_tables)
+            call move_alloc(grown, d%tables)
+        end if
+        d%n_tables = d%n_tables + 1
+        k = d%n_tables
+        d%tables(k) = table_t()
+        allocate (d%tables(k)%grid(0), d%tables(k)%rows(0))
+    end function doc_add_table
+
+    subroutine doc_add_block(d, kind, index, list)
+        !! Block `kind` (BLOCK_PARA, BLOCK_TABLE) of paragraph or table `index`
+        !! appended to `list` (the body, a cell's, a note's or a header's).
+        class(document_t), intent(inout) :: d
+        integer, intent(in) :: kind, index
+        integer, allocatable, intent(inout) :: list(:)
+        type(block_t), allocatable :: grown(:)
+        if (.not. allocated(d%blocks)) allocate (d%blocks(64))
+        if (d%n_blocks == size(d%blocks)) then
+            allocate (grown(2 * d%n_blocks))
+            grown(1:d%n_blocks) = d%blocks(1:d%n_blocks)
+            call move_alloc(grown, d%blocks)
+        end if
+        d%n_blocks = d%n_blocks + 1
+        d%blocks(d%n_blocks) = block_t(kind=kind, index=index)
+        if (.not. allocated(list)) allocate (list(0))
+        list = [list, d%n_blocks]
+    end subroutine doc_add_block
+
+    integer function doc_add_note(d, endnote) result(k)
+        !! A new footnote (or endnote) numbered after the others of its kind;
+        !! its index. Its blocks are added to its `blocks`.
+        class(document_t), intent(inout) :: d
+        logical, intent(in) :: endnote
+        type(note_t), allocatable :: grown(:)
+        integer :: j, number
+        if (.not. allocated(d%notes)) allocate (d%notes(8))
+        if (d%n_notes == size(d%notes)) then
+            allocate (grown(2 * d%n_notes))
+            grown(1:d%n_notes) = d%notes(1:d%n_notes)
+            call move_alloc(grown, d%notes)
+        end if
+        number = 1
+        do j = 1, d%n_notes
+            if (d%notes(j)%endnote .eqv. endnote) number = number + 1
+        end do
+        d%n_notes = d%n_notes + 1
+        k = d%n_notes
+        d%notes(k) = note_t(id=k, number=number, endnote=endnote)
+        allocate (d%notes(k)%blocks(0))
+    end function doc_add_note
+
+    integer function doc_add_section(d, s) result(k)
+        !! Section s appended; its index.
+        class(document_t), intent(inout) :: d
+        type(section_t), intent(in) :: s
+        if (.not. allocated(d%sections)) allocate (d%sections(0))
+        d%sections = [d%sections, s]
+        k = size(d%sections)
+    end function doc_add_section
 
     subroutine document_image(self, name, data, st)
         !! The bytes of picture `name`; a reader's document gives them from
