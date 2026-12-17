@@ -22,6 +22,8 @@ module fortdoc_chart
         !! markers, and the fills of single points (pie slices, -1 automatic).
         character(len=:), allocatable :: name
         real(8), allocatable :: values(:), x(:)
+        ! the series' index, which picks its automatic colour
+        integer :: idx = 0
         integer :: fill = -1, line = -1
         real :: line_width = 0.0
         logical :: markers = .false., smooth = .false., no_line = .false.
@@ -32,6 +34,8 @@ module fortdoc_chart
         !! An axis: whether it shows, its major gridlines, its bounds and
         !! major unit where set (else automatic), number format and title.
         logical :: shown = .true., gridlines = .false.
+        ! a date axis: categories are date serials, shown in date order
+        logical :: date = .false.
         logical :: auto_min = .true., auto_max = .true., auto_major = .true.
         real(8) :: min = 0, max = 0, major = 0
         character(len=:), allocatable :: num_fmt, title
@@ -46,7 +50,9 @@ module fortdoc_chart
         !! colours of the chart and plot areas, the text size and colours of
         !! points varied by category.
         integer :: kind = CHART_COLUMN, grouping = GROUP_CLUSTERED
+        ! category labels; numbers (shown in the category axis's format) or text
         type(label_t), allocatable :: categories(:)
+        logical :: numeric_categories = .false.
         type(series_t), allocatable :: series(:)
         type(axis_t) :: cat_axis, val_axis
         character(len=:), allocatable :: title
