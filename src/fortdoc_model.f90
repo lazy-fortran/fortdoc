@@ -191,6 +191,7 @@ module fortdoc_model
     integer, parameter, public :: SHAPE_RECT = 1, SHAPE_ELLIPSE = 2, SHAPE_ROUND_RECT = 3, SHAPE_LINE = 4, &
         SHAPE_PICTURE = 5, SHAPE_GROUP = 6, SHAPE_TABLE = 7, SHAPE_CHART = 8, SHAPE_OTHER = 9
     integer, parameter, public :: ANCHOR_TOP = 0, ANCHOR_MIDDLE = 1, ANCHOR_BOTTOM = 2
+    integer, parameter :: CELL_BOTTOM_ALIGN = 2
 
     type, public :: shape_t
         !! A shape on a slide: its frame in EMU (914400 per inch) from the
@@ -224,6 +225,52 @@ module fortdoc_model
         logical :: hidden = .false.
         character(len=:), allocatable :: background_image
     end type slide_t
+
+    ! spreadsheets: cell kinds, horizontal alignments of cells
+    integer, parameter, public :: CELL_EMPTY = 0, CELL_NUMBER = 1, CELL_STRING = 2, CELL_BOOL = 3, CELL_ERROR = 4
+    integer, parameter, public :: HALIGN_GENERAL = 0, HALIGN_LEFT = 1, HALIGN_CENTER = 2, HALIGN_RIGHT = 3, &
+        HALIGN_FILL = 4, HALIGN_JUSTIFY = 5
+
+    type, public :: cell_style_t
+        !! A spreadsheet cell's format: font, fill, borders (top, left, bottom,
+        !! right), alignment, wrapping, indent and number format code.
+        type(rprops_t) :: font
+        integer :: fill = -1
+        type(border_t) :: edge(4)
+        integer :: h_align = HALIGN_GENERAL, v_align = CELL_BOTTOM_ALIGN
+        logical :: wrap = .false.
+        integer :: indent = 0, rotation = 0
+        character(len=64) :: num_fmt = "General"
+    end type cell_style_t
+
+    type, public :: sheet_cell_t
+        !! A cell: row and column (1-based), its kind, value, the text it
+        !! shows (formatted), its style and the formula it holds.
+        integer :: row = 0, col = 0, kind = CELL_EMPTY, style = 0
+        real(8) :: value = 0
+        character(len=:), allocatable :: text, formula
+    end type sheet_cell_t
+
+    type, public :: sheet_t
+        !! A worksheet: its cells in reading order, column widths and row
+        !! heights in points (0: the default), merged ranges (first row,
+        !! first column, last row, last column), and its page setup.
+        character(len=:), allocatable :: name
+        type(sheet_cell_t), allocatable :: cells(:)
+        integer :: n_cells = 0
+        real, allocatable :: col_width(:), row_height(:)
+        logical, allocatable :: col_hidden(:), row_hidden(:)
+        real :: default_width = 48.0, default_height = 15.0
+        integer, allocatable :: merges(:, :)
+        logical :: landscape = .false., gridlines = .false., hidden = .false.
+        integer :: scale = 100, fit_width = 0, fit_height = 0
+        ! page size and margins (left, right, top, bottom, header, footer) in points
+        real :: page_w = 595.3, page_h = 841.9
+        real :: margins(6) = [50.4, 50.4, 54.0, 54.0, 21.6, 21.6]
+        ! the print area: first row, first column, last row, last column (0: the used range)
+        integer :: area(4) = 0
+        logical :: center_h = .false., center_v = .false.
+    end type sheet_t
 
     type, public :: document_t
         type(run_t), allocatable :: runs(:)
@@ -276,6 +323,9 @@ module fortdoc_model
         type(shape_t), allocatable :: shapes(:)
         integer :: n_shapes = 0
         integer(int64) :: slide_w = 12192000, slide_h = 6858000
+        ! a workbook: its sheets and the cell styles they refer to
+        type(sheet_t), allocatable :: sheets(:)
+        type(cell_style_t), allocatable :: cell_styles(:)
         ! the space between paragraphs is the larger of the space after and
         ! the space before (Word, LibreOffice's ParaSpaceMax), else their sum
         ! (LibreOffice's own documents)
@@ -285,6 +335,7 @@ module fortdoc_model
     end type document_t
 
     public :: doc_add_run, doc_add_para, doc_add_table, doc_add_block, doc_add_note, doc_add_section, doc_add_shape
+    public :: sheet_add_cell
 
 contains
 
@@ -404,6 +455,23 @@ contains
         if (.not. allocated(d%shapes(k)%children)) allocate (d%shapes(k)%children(0))
         if (.not. allocated(d%shapes(k)%image)) d%shapes(k)%image = ""
     end function doc_add_shape
+
+    subroutine sheet_add_cell(s, c)
+        !! Cell c appended to sheet s.
+        type(sheet_t), intent(inout) :: s
+        type(sheet_cell_t), intent(in) :: c
+        type(sheet_cell_t), allocatable :: grown(:)
+        if (.not. allocated(s%cells)) allocate (s%cells(64))
+        if (s%n_cells == size(s%cells)) then
+            allocate (grown(2 * s%n_cells))
+            grown(1:s%n_cells) = s%cells(1:s%n_cells)
+            call move_alloc(grown, s%cells)
+        end if
+        s%n_cells = s%n_cells + 1
+        s%cells(s%n_cells) = c
+        if (.not. allocated(s%cells(s%n_cells)%text)) s%cells(s%n_cells)%text = ""
+        if (.not. allocated(s%cells(s%n_cells)%formula)) s%cells(s%n_cells)%formula = ""
+    end subroutine sheet_add_cell
 
     integer function doc_add_section(d, s) result(k)
         !! Section s appended; its index.

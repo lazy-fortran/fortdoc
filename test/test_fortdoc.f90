@@ -50,6 +50,10 @@ contains
         n1 = doc_add_shape(b, shape_t(kind=SHAPE_ELLIPSE, cx=914400_8, cy=457200_8))
         call check(b%n_shapes == 1 .and. b%shapes(n1)%kind == SHAPE_ELLIPSE .and. size(b%shapes(n1)%blocks) == 0, &
             "a shape without text")
+        allocate (b%sheets(1))
+        call sheet_add_cell(b%sheets(1), sheet_cell_t(row=2, col=3, kind=CELL_NUMBER, value=1.5d0, text="1.5"))
+        call check(b%sheets(1)%n_cells == 1 .and. b%sheets(1)%cells(1)%col == 3 .and. &
+            b%sheets(1)%cells(1)%formula == "", "a sheet's cell")
     end subroutine check_build
 
     subroutine check(ok, what)
