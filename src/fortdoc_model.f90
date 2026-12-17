@@ -11,6 +11,7 @@ module fortdoc_model
     use fortstd, only: status_t, status_fail, STD_ERR_IO
     use fortmath_list, only: math_arena_t
     use fortdoc_props, only: rprops_t, pprops_t, tcprops_t, border_t, UNSET
+    use fortdoc_chart, only: chart_t
     implicit none
     private
 
@@ -216,6 +217,8 @@ module fortdoc_model
         integer :: table = 0
         integer, allocatable :: children(:)
         character(len=64) :: name = ""
+        ! a chart: its index in the document's charts
+        integer :: chart = 0
     end type shape_t
 
     type, public :: slide_t
@@ -275,6 +278,9 @@ module fortdoc_model
         character(len=:), allocatable :: header, footer
         ! pages numbered across, then down (Excel's overThenDown)
         logical :: across = .false.
+        ! drawings on the sheet (indices of the document's shapes), their
+        ! frames in EMU from the top left of cell A1
+        integer, allocatable :: shapes(:)
     end type sheet_t
 
     type, public :: document_t
@@ -331,6 +337,8 @@ module fortdoc_model
         ! a workbook: its sheets and the cell styles they refer to
         type(sheet_t), allocatable :: sheets(:)
         type(cell_style_t), allocatable :: cell_styles(:)
+        ! charts of slides, sheets and pages, drawn by shapes of SHAPE_CHART
+        type(chart_t), allocatable :: charts(:)
         ! the space between paragraphs is the larger of the space after and
         ! the space before (Word, LibreOffice's ParaSpaceMax), else their sum
         ! (LibreOffice's own documents)
