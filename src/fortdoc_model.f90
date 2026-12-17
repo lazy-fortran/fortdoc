@@ -232,6 +232,10 @@ module fortdoc_model
         integer :: hyphen_zone = 360, hyphen_limit = 0
         ! HTML's automatic paragraph spacing switched off
         logical :: no_html_spacing = .false.
+        ! the space between paragraphs is the larger of the space after and
+        ! the space before (Word, LibreOffice's ParaSpaceMax), else their sum
+        ! (LibreOffice's own documents)
+        logical :: para_space_max = .true.
     contains
         procedure :: image => document_image
     end type document_t
