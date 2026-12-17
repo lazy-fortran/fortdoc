@@ -186,6 +186,45 @@ module fortdoc_model
         logical :: border_from_text = .false.
     end type section_t
 
+    ! shapes of slides (and later of drawings): their geometry, a picture
+    ! or a text body
+    integer, parameter, public :: SHAPE_RECT = 1, SHAPE_ELLIPSE = 2, SHAPE_ROUND_RECT = 3, SHAPE_LINE = 4, &
+        SHAPE_PICTURE = 5, SHAPE_GROUP = 6, SHAPE_TABLE = 7, SHAPE_CHART = 8, SHAPE_OTHER = 9
+    integer, parameter, public :: ANCHOR_TOP = 0, ANCHOR_MIDDLE = 1, ANCHOR_BOTTOM = 2
+
+    type, public :: shape_t
+        !! A shape on a slide: its frame in EMU (914400 per inch) from the
+        !! slide's top left, rotation in degrees, fill and outline (0xRRGGBB,
+        !! -1 none), outline width in EMU, and its text: blocks laid out
+        !! inside the frame less the insets (left, top, right, bottom, EMU),
+        !! anchored at the top, middle or bottom, the text's size scaled by
+        !! `font_scale` and its line spacing reduced by `line_reduction` (a
+        !! fitted text body), or a picture, a table or the shapes of a group.
+        integer :: kind = SHAPE_RECT
+        integer(int64) :: x = 0, y = 0, cx = 0, cy = 0
+        real :: rotation = 0.0
+        logical :: flip_h = .false., flip_v = .false.
+        integer :: fill = -1, line = -1
+        integer(int64) :: line_w = 12700
+        integer(int64) :: insets(4) = [91440_int64, 45720_int64, 91440_int64, 45720_int64]
+        integer :: anchor = ANCHOR_TOP
+        logical :: wrap = .true.            ! text wraps at the frame's width
+        real :: font_scale = 1.0, line_reduction = 0.0
+        integer, allocatable :: blocks(:)
+        character(len=:), allocatable :: image
+        integer :: table = 0
+        integer, allocatable :: children(:)
+        character(len=64) :: name = ""
+    end type shape_t
+
+    type, public :: slide_t
+        !! A slide: its shapes in drawing order and background colour.
+        integer, allocatable :: shapes(:)
+        integer :: background = int(z'FFFFFF')
+        logical :: hidden = .false.
+        character(len=:), allocatable :: background_image
+    end type slide_t
+
     type, public :: document_t
         type(run_t), allocatable :: runs(:)
         type(para_t), allocatable :: paras(:)
@@ -232,6 +271,11 @@ module fortdoc_model
         integer :: hyphen_zone = 360, hyphen_limit = 0
         ! HTML's automatic paragraph spacing switched off
         logical :: no_html_spacing = .false.
+        ! a presentation: its slides, their shapes and the slide size (EMU)
+        type(slide_t), allocatable :: slides(:)
+        type(shape_t), allocatable :: shapes(:)
+        integer :: n_shapes = 0
+        integer(int64) :: slide_w = 12192000, slide_h = 6858000
         ! the space between paragraphs is the larger of the space after and
         ! the space before (Word, LibreOffice's ParaSpaceMax), else their sum
         ! (LibreOffice's own documents)
@@ -240,7 +284,7 @@ module fortdoc_model
         procedure :: image => document_image
     end type document_t
 
-    public :: doc_add_run, doc_add_para, doc_add_table, doc_add_block, doc_add_note, doc_add_section
+    public :: doc_add_run, doc_add_para, doc_add_table, doc_add_block, doc_add_note, doc_add_section, doc_add_shape
 
 contains
 
@@ -341,6 +385,25 @@ contains
         d%notes(k) = note_t(id=k, number=number, endnote=endnote)
         allocate (d%notes(k)%blocks(0))
     end function doc_add_note
+
+    integer function doc_add_shape(d, sh) result(k)
+        !! Shape sh added to the document's shapes; its index.
+        class(document_t), intent(inout) :: d
+        type(shape_t), intent(in) :: sh
+        type(shape_t), allocatable :: grown(:)
+        if (.not. allocated(d%shapes)) allocate (d%shapes(16))
+        if (d%n_shapes == size(d%shapes)) then
+            allocate (grown(2 * d%n_shapes))
+            grown(1:d%n_shapes) = d%shapes(1:d%n_shapes)
+            call move_alloc(grown, d%shapes)
+        end if
+        d%n_shapes = d%n_shapes + 1
+        k = d%n_shapes
+        d%shapes(k) = sh
+        if (.not. allocated(d%shapes(k)%blocks)) allocate (d%shapes(k)%blocks(0))
+        if (.not. allocated(d%shapes(k)%children)) allocate (d%shapes(k)%children(0))
+        if (.not. allocated(d%shapes(k)%image)) d%shapes(k)%image = ""
+    end function doc_add_shape
 
     integer function doc_add_section(d, s) result(k)
         !! Section s appended; its index.
