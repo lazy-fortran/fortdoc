@@ -25,9 +25,30 @@ program test_fortdoc
     call d%image("media/a.png", data, st)
     call check(.not. st%ok() .and. len(data) == 0, "a document in memory has no pictures")
     call check(d%n_paras == 0 .and. d%compat == 12, "an empty document")
+    call check_build()
     if (failures > 0) error stop 1
     print '(a)', "fortdoc: all checks passed"
 contains
+    subroutine check_build()
+        !! A paragraph of two runs, a table and two footnotes built in memory.
+        type(document_t) :: b
+        integer :: p, r, t, n1, n2
+        p = doc_add_para(b, pprops_t(), rprops_t())
+        r = doc_add_run(b, RUN_TEXT, "Hello ", rprops_t())
+        r = doc_add_run(b, RUN_TEXT, "world", rprops_t(bold=1))
+        b%paras(p)%n_runs = b%n_runs - b%paras(p)%first_run + 1
+        call doc_add_block(b, BLOCK_PARA, p, b%body)
+        t = doc_add_table(b)
+        call doc_add_block(b, BLOCK_TABLE, t, b%body)
+        n1 = doc_add_note(b, .false.)
+        n2 = doc_add_note(b, .false.)
+        call check(size(b%body) == 2 .and. b%blocks(b%body(1))%kind == BLOCK_PARA .and. &
+            b%blocks(b%body(2))%index == t, "two blocks in the body")
+        call check(b%paras(p)%n_runs == 2 .and. b%runs(b%paras(p)%first_run + 1)%rp%bold == 1, &
+            "a paragraph of two runs")
+        call check(b%notes(n2)%number == 2, "footnotes numbered in turn")
+    end subroutine check_build
+
     subroutine check(ok, what)
         logical, intent(in) :: ok
         character(*), intent(in) :: what
