@@ -26,9 +26,20 @@ program test_fortdoc
     call check(.not. st%ok() .and. len(data) == 0, "a document in memory has no pictures")
     call check(d%n_paras == 0 .and. d%compat == 12, "an empty document")
     call check_build()
+    call check_colors()
     if (failures > 0) error stop 1
     print '(a)', "fortdoc: all checks passed"
 contains
+
+    subroutine check_colors()
+        !! Series take the theme's accents in turn; the seventh the first at
+        !! 60 % luminance, the thirteenth at 80 % plus 20 %.
+        type(chart_t) :: c
+        call check(series_color(c, 1) == int(z'4472C4') .and. series_color(c, 6) == int(z'70AD47'), &
+            "series take the accents in turn")
+        call check(series_color(c, 7) == int(z'294476'), "the seventh series darker")
+        call check(series_color(c, 13) == int(z'698ED0'), "the thirteenth lighter")
+    end subroutine check_colors
     subroutine check_build()
         !! A paragraph of two runs, a table and two footnotes built in memory.
         type(document_t) :: b
