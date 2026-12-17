@@ -47,6 +47,9 @@ contains
         call check(b%paras(p)%n_runs == 2 .and. b%runs(b%paras(p)%first_run + 1)%rp%bold == 1, &
             "a paragraph of two runs")
         call check(b%notes(n2)%number == 2, "footnotes numbered in turn")
+        n1 = doc_add_shape(b, shape_t(kind=SHAPE_ELLIPSE, cx=914400_8, cy=457200_8))
+        call check(b%n_shapes == 1 .and. b%shapes(n1)%kind == SHAPE_ELLIPSE .and. size(b%shapes(n1)%blocks) == 0, &
+            "a shape without text")
     end subroutine check_build
 
     subroutine check(ok, what)
