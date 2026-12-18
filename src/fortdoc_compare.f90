@@ -1,13 +1,14 @@
 module fortdoc_compare
     !! Two documents compared as a reader sees them: the body's blocks in
     !! order, each paragraph's text with the character formatting of each
-    !! stretch of it, its alignment, indents, spacing and list label, and
+    !! stretch of it (with the document's default formatting where the
+    !! text sets none), its alignment, indents, spacing and list label, and
     !! tables cell by cell. Run boundaries, styles and the file's markup do
     !! not count, so a document written in another format and read again
     !! compares equal to the original when it looks the same.
     use fortstd, only: builder_t
-    use fortdoc_props, only: rprops_t, pprops_t, UNSET, ALIGN_LEFT
-    use fortdoc_model, only: document_t, RUN_TEXT, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
+    use fortdoc_props, only: rprops_t, pprops_t, UNSET, ALIGN_LEFT, merge_r
+    use fortdoc_model, only: document_t, RUN_TEXT, RUN_PAGE_BREAK, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
     implicit none
     private
 
@@ -43,7 +44,12 @@ contains
         character(*), intent(in) :: where
         character(len=:), allocatable :: msg
         integer :: k
+        ! a page break that ends a paragraph and one before the next
+        ! paragraph are the same break (LibreOffice writes Word's as the latter)
+        logical :: after_a, after_b
         msg = ""
+        after_a = .false.
+        after_b = .false.
         if (size(ba) /= size(bb)) then
             msg = where // ": " // itoa(size(ba)) // " /= " // itoa(size(bb)) // " blocks"
             return
@@ -54,8 +60,15 @@ contains
                     msg = where // " block " // itoa(k) // ": paragraph and table"
                 else if (x%kind == BLOCK_PARA) then
                     msg = para_diff(a, b, x%index, y%index, where // " paragraph " // itoa(k))
+                    if (len(msg) == 0 .and. (break_before(a, x%index) .or. after_a) .neqv. &
+                        (break_before(b, y%index) .or. after_b)) msg = where // " paragraph " // itoa(k) // &
+                        ": page break before"
+                    after_a = ends_in_break(a, x%index)
+                    after_b = ends_in_break(b, y%index)
                 else if (x%kind == BLOCK_TABLE) then
                     msg = table_diff(a, b, x%index, y%index, where // " table " // itoa(k))
+                    after_a = .false.
+                    after_b = .false.
                 end if
             end associate
             if (len(msg) > 0) return
@@ -134,7 +147,9 @@ contains
         last = ""
         do j = d%paras(p)%first_run, d%paras(p)%first_run + d%paras(p)%n_runs - 1
             if (d%runs(j)%change == CHANGE_DELETE) cycle
-            mark = "{" // format_mark(d%runs(j)%rp) // "}"
+            if (j > last_text(d, p)) exit
+            ! as the reader sees it: with the document's defaults
+            mark = "{" // format_mark(merge_r(d%default_rp, d%runs(j)%rp)) // "}"
             if (mark /= last) call b%add(mark)
             last = mark
             if (d%runs(j)%kind == RUN_TEXT) then
@@ -145,6 +160,29 @@ contains
         end do
         s = b%str()
     end function styled_text
+
+    integer function last_text(d, p) result(j)
+        !! The paragraph's last run before the page breaks that end it.
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: p
+        j = d%paras(p)%first_run + d%paras(p)%n_runs - 1
+        do while (j >= d%paras(p)%first_run)
+            if (d%runs(j)%kind /= RUN_PAGE_BREAK .and. d%runs(j)%change /= CHANGE_DELETE) return
+            j = j - 1
+        end do
+    end function last_text
+
+    logical function ends_in_break(d, p)
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: p
+        ends_in_break = last_text(d, p) < d%paras(p)%first_run + d%paras(p)%n_runs - 1
+    end function ends_in_break
+
+    logical function break_before(d, p)
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: p
+        break_before = d%paras(p)%pp%page_break_before /= UNSET .and. d%paras(p)%pp%page_break_before > 0
+    end function break_before
 
     function format_mark(r) result(s)
         type(rprops_t), intent(in) :: r

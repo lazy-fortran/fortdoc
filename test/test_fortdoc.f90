@@ -115,7 +115,8 @@ contains
 
     subroutine check_diff()
         !! Documents compare by text and formatting, not by their runs.
-        type(document_t) :: a, b, c, e
+        type(document_t) :: a, b, c, e, f, g
+        integer :: r
         call para(a, [character(5) :: "ab", "cd"], .false.)
         call para(b, [character(5) :: "a", "bcd"], .false.)
         call para(c, [character(5) :: "ab", "cd"], .true.)
@@ -132,6 +133,24 @@ contains
         call check(doc_diff(a, e) == "", "an indent a twip off compares equal")
         e%paras(1)%pp%ind_left = 360
         call check(index(doc_diff(a, e), "indents") > 0, "another indent differs")
+        c = a
+        c%default_rp%size = 24
+        b = a
+        b%default_rp%size = 24
+        b%runs(1)%rp%size = 24
+        call check(doc_diff(b, c) == "", "a size set as the default's compares equal to the default")
+        b%runs(1)%rp%size = 20
+        call check(index(doc_diff(b, c), "formatting") > 0, "another size differs")
+        call para(f, [character(5) :: "ab"], .false.)
+        r = doc_add_run(f, RUN_PAGE_BREAK, "", rprops_t())
+        f%paras(1)%n_runs = f%paras(1)%n_runs + 1
+        call para(f, [character(5) :: "x"], .false.)
+        call para(g, [character(5) :: "ab"], .false.)
+        call para(g, [character(5) :: "x"], .false.)
+        g%paras(2)%pp%page_break_before = 1
+        call check(doc_diff(f, g) == "", "a page break ending a paragraph is one before the next")
+        g%paras(2)%pp%page_break_before = 0
+        call check(index(doc_diff(f, g), "page break") > 0, "a missing page break differs")
         call para(e, [character(5) :: "x"], .false.)
         call check(index(doc_diff(a, e), "blocks") > 0, "another paragraph differs")
     end subroutine check_diff
