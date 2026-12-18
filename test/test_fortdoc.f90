@@ -117,7 +117,7 @@ contains
 
     subroutine check_diff()
         !! Documents compare by text and formatting, not by their runs.
-        type(document_t) :: a, b, c, e, f, g
+        type(document_t) :: a, b, c, e, f, g, h, k
         integer :: r
         call para(a, [character(5) :: "ab", "cd"], .false.)
         call para(b, [character(5) :: "a", "bcd"], .false.)
@@ -153,6 +153,14 @@ contains
         call check(doc_diff(f, g) == "", "a page break ending a paragraph is one before the next")
         g%paras(2)%pp%page_break_before = 0
         call check(index(doc_diff(f, g), "page break") > 0, "a missing page break differs")
+        call para(h, [character(5) :: "ab"], .false.)
+        r = doc_add_run(h, RUN_TEXT, "gone", rprops_t())
+        h%runs(r)%change = CHANGE_DELETE
+        h%paras(1)%n_runs = h%paras(1)%n_runs + 1
+        call para(h, [character(5) :: "x"], .false.)
+        call para(k, [character(5) :: "ab"], .false.)
+        call para(k, [character(5) :: "x"], .false.)
+        call check(doc_diff(h, k) == "", "deleted text ending a paragraph is no page break")
         call para(e, [character(5) :: "x"], .false.)
         call check(index(doc_diff(a, e), "blocks") > 0, "another paragraph differs")
     end subroutine check_diff
