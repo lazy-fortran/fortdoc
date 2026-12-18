@@ -16,6 +16,10 @@ program test_fortdoc
     over%size = 28
     r = merge_r(base, over)
     call check(r%bold == 1 .and. r%size == 28, "a set property overrides, an unset one keeps the base")
+    base%font_ea = "SimSun"
+    base%font_cs_theme = "minorBidi"
+    r = merge_r(base, over)
+    call check(r%font_ea == "SimSun" .and. r%font_cs_theme == "minorBidi", "script fonts unset keep the base's")
     pb%n_tabs = 1
     pb%tab_pos(1) = 720
     pb%tab_kind(1) = TAB_LEFT

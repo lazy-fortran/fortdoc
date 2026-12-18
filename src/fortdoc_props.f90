@@ -128,6 +128,9 @@ contains
         else if (len_trim(over%font_cs_theme) > 0) then
             r%font_cs = ""
             r%font_cs_theme = over%font_cs_theme
+        else
+            r%font_cs = base%font_cs
+            r%font_cs_theme = base%font_cs_theme
         end if
         r%valign = pick(base%valign, over%valign)
         r%cjk_lang = pick(base%cjk_lang, over%cjk_lang)
@@ -138,6 +141,9 @@ contains
         else if (len_trim(over%font_ea_theme) > 0) then
             r%font_ea = ""
             r%font_ea_theme = over%font_ea_theme
+        else
+            r%font_ea = base%font_ea
+            r%font_ea_theme = base%font_ea_theme
         end if
         if (len_trim(over%font) > 0) then
             r%font = over%font
