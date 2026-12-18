@@ -70,6 +70,7 @@ module fortdoc_props
         integer :: space_before = UNSET, space_after = UNSET
         integer :: line = UNSET, line_rule = UNSET   ! auto: 240ths of a line
         integer :: keep_next = UNSET, keep_lines = UNSET, page_break_before = UNSET
+        integer :: column_break_before = UNSET     ! OpenDocument's fo:break-before="column"
         integer :: no_hyphens = UNSET    ! w:suppressAutoHyphens
         integer :: snap_to_grid = UNSET  ! w:snapToGrid, 0: off the document grid
         integer :: bidi = UNSET          ! w:bidi: a right-to-left paragraph
@@ -173,6 +174,7 @@ contains
         p%border = merge_border(base%border, over%border)
         call merge_tabs(base, over, p)
         p%page_break_before = pick(base%page_break_before, over%page_break_before)
+        p%column_break_before = pick(base%column_break_before, over%column_break_before)
         p%contextual = pick(base%contextual, over%contextual)
         p%outline = pick(base%outline, over%outline)
         p%num_id = pick(base%num_id, over%num_id)
