@@ -100,7 +100,8 @@ contains
 
     recursive function sections_diff(a, b) result(msg)
         !! Sections in turn: page size, margins, columns, and their headers
-        !! and footers (default, first page, even pages).
+        !! and footers (default, and first-page and even-page ones where
+        !! they show).
         class(document_t), intent(in) :: a, b
         character(len=:), allocatable :: msg, at
         integer :: k, na, nb
@@ -123,18 +124,27 @@ contains
                     msg = at // ": margins"
                 else if (x%columns /= y%columns) then
                     msg = at // ": columns"
+                else if (x%title_page .neqv. y%title_page) then
+                    msg = at // ": first page's own header"
+                else if (a%even_odd .neqv. b%even_odd) then
+                    msg = at // ": even pages' own headers"
                 end if
                 if (len(msg) > 0) return
                 msg = list_diff(a, b, x%header_blocks, y%header_blocks, at // " header")
                 if (len(msg) == 0) msg = list_diff(a, b, x%footer_blocks, y%footer_blocks, at // " footer")
-                if (len(msg) == 0) msg = list_diff(a, b, x%first_header_blocks, y%first_header_blocks, &
-                    at // " first header")
-                if (len(msg) == 0) msg = list_diff(a, b, x%first_footer_blocks, y%first_footer_blocks, &
-                    at // " first footer")
-                if (len(msg) == 0) msg = list_diff(a, b, x%even_header_blocks, y%even_header_blocks, &
-                    at // " even header")
-                if (len(msg) == 0) msg = list_diff(a, b, x%even_footer_blocks, y%even_footer_blocks, &
-                    at // " even footer")
+                ! first-page and even-page ones only where they show
+                if (x%title_page) then
+                    if (len(msg) == 0) msg = list_diff(a, b, x%first_header_blocks, y%first_header_blocks, &
+                        at // " first header")
+                    if (len(msg) == 0) msg = list_diff(a, b, x%first_footer_blocks, y%first_footer_blocks, &
+                        at // " first footer")
+                end if
+                if (a%even_odd) then
+                    if (len(msg) == 0) msg = list_diff(a, b, x%even_header_blocks, y%even_header_blocks, &
+                        at // " even header")
+                    if (len(msg) == 0) msg = list_diff(a, b, x%even_footer_blocks, y%even_footer_blocks, &
+                        at // " even footer")
+                end if
             end associate
             if (len(msg) > 0) return
         end do

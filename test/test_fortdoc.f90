@@ -215,6 +215,20 @@ contains
         call check(doc_diff(u1, u2) == "", "a label after a page break that starts its paragraph")
         call para(e, [character(5) :: "x"], .false.)
         call check(index(doc_diff(a, e), "blocks") > 0, "another paragraph differs")
+        ! a first-page header counts only where the first page shows it
+        call para(h, [character(5) :: "x"], .false.)
+        allocate (h%sections(1))
+        k = h
+        r = doc_add_para(h, pprops_t(), rprops_t())
+        h%paras(r)%n_runs = 1
+        h%paras(r)%first_run = doc_add_run(h, RUN_TEXT, "head", rprops_t())
+        h%sections(1)%first_header_blocks = [integer ::]
+        call doc_add_block(h, BLOCK_PARA, r, h%sections(1)%first_header_blocks)
+        call check(doc_diff(h, k) == "", "an unshown first-page header does not count")
+        h%sections(1)%title_page = .true.
+        call check(index(doc_diff(h, k), "first page") > 0, "a shown first-page header differs")
+        k%sections(1)%title_page = .true.
+        call check(index(doc_diff(h, k), "first header") > 0, "a first-page header's text differs")
     end subroutine check_diff
 
     subroutine check_next_cell()
