@@ -11,7 +11,7 @@ module fortdoc_compare
     !! compares equal to the original when it looks the same.
     use fortstd, only: builder_t
     use fortdoc_props, only: rprops_t, pprops_t, UNSET, ALIGN_LEFT, merge_r
-    use fortdoc_model, only: document_t, RUN_TEXT, RUN_PAGE_BREAK, RUN_COLUMN_BREAK, RUN_MATH, CHANGE_DELETE, &
+    use fortdoc_model, only: document_t, RUN_TEXT, RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, RUN_COLUMN_BREAK, RUN_MATH, CHANGE_DELETE, &
         BLOCK_PARA, BLOCK_TABLE
     use fortmath_markup, only: noad_to_mathml
     implicit none
@@ -268,7 +268,8 @@ contains
             if (mark /= last) call b%add(mark)
             last = mark
             if (d%runs(j)%kind == RUN_TEXT) then
-                if (allocated(d%runs(j)%text)) call b%add(d%runs(j)%text)
+                ! a tab or line feed in text is a tab or a line break
+                if (allocated(d%runs(j)%text)) call b%add(controls(d%runs(j)%text))
             else if (d%runs(j)%kind == RUN_MATH) then
                 call b%add("<math " // equation(d, d%runs(j)%math) // ">")
             else
@@ -277,6 +278,20 @@ contains
         end do
         s = b%str()
     end function styled_text
+
+    function controls(t) result(s)
+        character(*), intent(in) :: t
+        character(len=:), allocatable :: s
+        integer :: k
+        s = ""
+        do k = 1, len(t)
+            select case (t(k:k))
+            case (achar(9)); s = s // "<" // itoa(RUN_TAB) // ">"
+            case (achar(10)); s = s // "<" // itoa(RUN_BREAK) // ">"
+            case default; s = s // t(k:k)
+            end select
+        end do
+    end function controls
 
     function equation(d, head) result(s)
         !! An equation as MathML without its rows, which only group: what

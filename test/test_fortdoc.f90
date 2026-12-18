@@ -117,7 +117,7 @@ contains
 
     subroutine check_diff()
         !! Documents compare by text and formatting, not by their runs.
-        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2
+        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2
         integer :: r
         call para(a, [character(5) :: "ab", "cd"], .false.)
         call para(b, [character(5) :: "a", "bcd"], .false.)
@@ -170,6 +170,12 @@ contains
         call para(m2, [character(5) :: "cd"], .false.)
         m2%paras(2)%pp%column_break_before = 1
         call check(doc_diff(m1, m2) == "", "a column break inside a paragraph is one before its second part")
+        call para(t1, [character(5) :: "a" // achar(10) // "b"], .false.)
+        call para(t2, [character(5) :: "a"], .false.)
+        r = doc_add_run(t2, RUN_BREAK, "", rprops_t())
+        r = doc_add_run(t2, RUN_TEXT, "b", rprops_t())
+        t2%paras(1)%n_runs = 3
+        call check(doc_diff(t1, t2) == "", "a line feed in text is a line break")
         call para(e, [character(5) :: "x"], .false.)
         call check(index(doc_diff(a, e), "blocks") > 0, "another paragraph differs")
     end subroutine check_diff
