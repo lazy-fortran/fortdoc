@@ -12,6 +12,7 @@ module fortdoc_compare
     use fortstd, only: builder_t
     use fortdoc_props, only: rprops_t, pprops_t, border_t, tcprops_t, UNSET, ALIGN_LEFT, BORDER_NONE, merge_r
     use fortdoc_model, only: document_t, table_t, section_t, VMERGE_NONE, VMERGE_RESTART, VMERGE_CONTINUE, RUN_TEXT, &
+        doc_comment_range, &
         RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, RUN_COLUMN_BREAK, RUN_MATH, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
     use fortmath_markup, only: noad_to_mathml
     implicit none
@@ -456,8 +457,7 @@ contains
             rp = merge_r(d%default_rp, d%runs(j)%rp)
             if (rp%vanish == 1) cycle
             ! as the reader sees it: with the document's defaults
-            mark = "{" // format_mark(rp, plain_text(d, j)) // link_of(d, j) // &
-                trim(merge(" comment", "        ", d%runs(j)%comment > 0)) // "}"
+            mark = "{" // format_mark(rp, plain_text(d, j)) // link_of(d, j) // comments_on(d, j) // "}"
             if (mark /= last) call b%add(mark)
             last = mark
             if (d%runs(j)%kind == RUN_TEXT) then
@@ -471,6 +471,25 @@ contains
         end do
         s = b%str()
     end function styled_text
+
+    function comments_on(d, j) result(s)
+        !! " comment" and the numbers of the comments whose ranges hold run j,
+        !! "" for none.
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: j
+        character(len=:), allocatable :: s
+        integer :: c, first, last
+        s = ""
+        do c = 1, d%n_comments
+            call doc_comment_range(d, c, first, last)
+            if (j < first .or. j > last) cycle
+            if (len(s) == 0) then
+                s = " comment " // itoa(c)
+            else
+                s = s // "," // itoa(c)
+            end if
+        end do
+    end function comments_on
 
     function controls(t) result(s)
         character(*), intent(in) :: t

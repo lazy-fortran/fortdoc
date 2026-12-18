@@ -129,7 +129,7 @@ contains
 
     subroutine check_diff()
         !! Documents compare by text and formatting, not by their runs.
-        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2, v1, v2
+        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2, v1, v2, o1, o2
         integer :: r
         call para(a, [character(5) :: "ab", "cd"], .false.)
         call para(b, [character(5) :: "a", "bcd"], .false.)
@@ -237,6 +237,20 @@ contains
         call check(index(doc_diff(h, k), "first page") > 0, "a shown first-page header differs")
         k%sections(1)%title_page = .true.
         call check(index(doc_diff(h, k), "first header") > 0, "a first-page header's text differs")
+        ! comment 2 inside comment 1, and comment 2 on no text: each run shows
+        ! one comment, but the ranges differ
+        call para(o1, [character(5) :: "a", "b", "c"], .false.)
+        allocate (o1%comments(2))
+        o1%n_comments = 2
+        o1%comments(1) = comment_t(id=1, run=1, last=3)
+        o1%comments(2) = comment_t(id=2, run=2, last=2)
+        o1%runs(1:3)%comment = [1, 2, 1]
+        o2 = o1
+        o2%comments(2)%last = 1
+        o2%runs(2)%comment = 1
+        call check(index(doc_diff(o1, o2), "formatting") > 0, "overlapping comments' ranges differ")
+        o2%comments(2)%last = 2
+        call check(doc_diff(o1, o2) == "", "the comment a run shows does not count, its ranges do")
     end subroutine check_diff
 
     subroutine check_next_cell()
