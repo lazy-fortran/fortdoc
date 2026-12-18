@@ -8,7 +8,7 @@ module fortdoc_edit
     use iso_fortran_env, only: int8, int64
     use fortstd, only: status_t, builder_t
     use fortdoc_model, only: document_t, RUN_TEXT, RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, &
-        RUN_COLUMN_BREAK, CHANGE_DELETE, BLOCK_PARA
+        RUN_COLUMN_BREAK, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
     implicit none
     private
 
@@ -191,7 +191,7 @@ module fortdoc_edit
         end subroutine restore_i
     end interface
 
-    public :: doc_para_text, doc_body_paras, doc_place_index, doc_place_at, doc_run_length
+    public :: doc_para_text, doc_body_paras, doc_place_index, doc_place_at, doc_run_length, doc_next_cell
 
 contains
 
@@ -277,5 +277,75 @@ contains
             k = k + n
         end do
     end function doc_place_at
+
+    integer function doc_next_cell(d, para, dir) result(k)
+        !! The first paragraph of the cell after (dir 1) or before (dir -1)
+        !! the cell that holds a paragraph, across rows; 0 outside a table
+        !! and at its ends.
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: para, dir
+        integer :: t, r, c, j
+        k = 0
+        do t = 1, d%n_tables
+            if (.not. allocated(d%tables(t)%rows)) cycle
+            do r = 1, size(d%tables(t)%rows)
+                do c = 1, size(d%tables(t)%rows(r)%cells)
+                    associate (cell => d%tables(t)%rows(r)%cells(c))
+                        if (.not. allocated(cell%blocks)) cycle
+                        do j = 1, size(cell%blocks)
+                            if (d%blocks(cell%blocks(j))%kind /= BLOCK_PARA) cycle
+                            if (d%blocks(cell%blocks(j))%index /= para) cycle
+                            k = neighbour(t, r, c)
+                            return
+                        end do
+                    end associate
+                end do
+            end do
+        end do
+    contains
+        integer function neighbour(t, r, c) result(p)
+            integer, intent(in) :: t, r, c
+            integer :: rr, cc
+            rr = r
+            cc = c + dir
+            p = 0
+            do
+                if (cc < 1) then
+                    rr = rr - 1
+                    if (rr < 1) return
+                    cc = size(d%tables(t)%rows(rr)%cells)
+                    cycle
+                else if (cc > size(d%tables(t)%rows(rr)%cells)) then
+                    rr = rr + 1
+                    if (rr > size(d%tables(t)%rows)) return
+                    cc = 1
+                    cycle
+                end if
+                exit
+            end do
+            p = first_para(d%tables(t)%rows(rr)%cells(cc)%blocks)
+        end function neighbour
+
+        recursive integer function first_para(blocks) result(p)
+            !! The first paragraph of blocks, inside tables too.
+            integer, allocatable, intent(in) :: blocks(:)
+            integer :: j, tt
+            p = 0
+            if (.not. allocated(blocks)) return
+            do j = 1, size(blocks)
+                if (d%blocks(blocks(j))%kind == BLOCK_PARA) then
+                    p = d%blocks(blocks(j))%index
+                    return
+                end if
+                tt = d%blocks(blocks(j))%index
+                if (d%blocks(blocks(j))%kind == BLOCK_TABLE .and. allocated(d%tables(tt)%rows)) then
+                    if (size(d%tables(tt)%rows) > 0) then
+                        if (size(d%tables(tt)%rows(1)%cells) > 0) p = first_para(d%tables(tt)%rows(1)%cells(1)%blocks)
+                    end if
+                    if (p > 0) return
+                end if
+            end do
+        end function first_para
+    end function doc_next_cell
 
 end module fortdoc_edit
