@@ -120,7 +120,7 @@ contains
 
     subroutine check_diff()
         !! Documents compare by text and formatting, not by their runs.
-        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2
+        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2
         integer :: r
         call para(a, [character(5) :: "ab", "cd"], .false.)
         call para(b, [character(5) :: "a", "bcd"], .false.)
@@ -179,6 +179,16 @@ contains
         r = doc_add_run(t2, RUN_TEXT, "b", rprops_t())
         t2%paras(1)%n_runs = 3
         call check(doc_diff(t1, t2) == "", "a line feed in text is a line break")
+        ! a list paragraph that starts with a page break shows its label after it
+        call para(u1, [character(5) :: "x"], .false.)
+        call para(u1, [character(5) :: "item"], .false.)
+        u1%paras(2)%label = "5."
+        u2 = u1
+        u2%runs(2)%kind = RUN_PAGE_BREAK
+        r = doc_add_run(u2, RUN_TEXT, "item", rprops_t())
+        u2%paras(2)%n_runs = 2
+        u1%paras(2)%pp%page_break_before = 1
+        call check(doc_diff(u1, u2) == "", "a label after a page break that starts its paragraph")
         call para(e, [character(5) :: "x"], .false.)
         call check(index(doc_diff(a, e), "blocks") > 0, "another paragraph differs")
     end subroutine check_diff

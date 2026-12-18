@@ -29,6 +29,8 @@ module fortdoc_compare
         !! breaks, with the break before it: OpenDocument breaks only before
         !! paragraphs, so a converter splits Word's paragraphs at them.
         integer :: kind = BLOCK_PARA, index = 0, lo = 0, hi = -1, brk = BREAK_NONE
+        ! the paragraph's first piece, which shows its label
+        logical :: first = .false.
     end type piece_t
 
     public :: doc_diff
@@ -88,7 +90,7 @@ contains
         class(document_t), intent(in) :: d
         integer, intent(in) :: list(:)
         type(piece_t), allocatable :: out(:)
-        integer :: k, p, j, lo, pending, n_out
+        integer :: k, p, j, lo, pending, n_out, before
         allocate (out(2 * size(list) + 1))
         n_out = 0
         pending = BREAK_NONE
@@ -100,6 +102,7 @@ contains
             end if
             p = d%blocks(list(k))%index
             pending = max(pending, own_break(d, p))
+            before = n_out
             lo = d%paras(p)%first_run
             do j = d%paras(p)%first_run, d%paras(p)%first_run + d%paras(p)%n_runs - 1
                 if (d%runs(j)%change == CHANGE_DELETE) cycle
@@ -116,6 +119,7 @@ contains
                 call add(piece_t(index=p, lo=lo, hi=j, brk=pending))
                 pending = BREAK_NONE
             end if
+            if (n_out > before) out(before + 1)%first = .true.
         end do
         out = out(1:n_out)
     contains
@@ -247,8 +251,8 @@ contains
         ! a label belongs to its paragraph's first piece
         la = ""
         lb = ""
-        if (xa%lo == a%paras(pa)%first_run) la = label(a, pa)
-        if (xb%lo == b%paras(pb)%first_run) lb = label(b, pb)
+        if (xa%first) la = label(a, pa)
+        if (xb%first) lb = label(b, pb)
         if (la /= lb) msg = where // ": list label [" // la // "] /= [" // lb // "]"
     end function para_diff
 
