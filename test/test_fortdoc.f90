@@ -147,6 +147,25 @@ contains
         call check(doc_diff(b, c) == "", "a size set as the default's compares equal to the default")
         b%runs(1)%rp%size = 20
         call check(index(doc_diff(b, c), "formatting") > 0, "another size differs")
+        b = a
+        b%runs(1)%rp%font_ea = "SimSun"
+        call check(doc_diff(a, b) == "", "an East Asian font of Latin text compares equal")
+        c = b
+        c%runs(1)%text = char(228) // char(184) // char(173)
+        b%runs(1)%text = c%runs(1)%text
+        b%runs(1)%rp%font_ea = "MS Mincho"
+        call check(index(doc_diff(b, c), "formatting") > 0, "the East Asian font of a CJK character differs")
+        b = a
+        b%runs(1)%link = "https://example.org"
+        call check(index(doc_diff(a, b), "formatting") > 0, "a hyperlink differs")
+        b = a
+        b%paras(1)%pp%n_tabs = 1
+        b%paras(1)%pp%tab_pos(1) = 2880
+        b%paras(1)%pp%tab_kind(1) = TAB_RIGHT
+        call check(index(doc_diff(a, b), "tab stops") > 0, "a tab stop differs")
+        b = a
+        b%runs(1)%rp%lang = "de-AT"
+        call check(index(doc_diff(a, b), "formatting") > 0, "a language differs")
         call para(f, [character(5) :: "ab"], .false.)
         r = doc_add_run(f, RUN_PAGE_BREAK, "", rprops_t())
         f%paras(1)%n_runs = f%paras(1)%n_runs + 1
