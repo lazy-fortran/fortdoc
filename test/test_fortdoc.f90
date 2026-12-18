@@ -27,9 +27,21 @@ program test_fortdoc
     call check(d%n_paras == 0 .and. d%compat == 12, "an empty document")
     call check_build()
     call check_colors()
+    call check_empty_arrays()
     if (failures > 0) error stop 1
     print '(a)', "fortdoc: all checks passed"
 contains
+
+    subroutine check_empty_arrays()
+        !! Builders add to arrays allocated empty.
+        type(document_t) :: e
+        type(sheet_t) :: s
+        integer :: k
+        allocate (e%shapes(0), s%cells(0))
+        k = doc_add_shape(e, shape_t())
+        call sheet_add_cell(s, sheet_cell_t(row=1, col=1))
+        call check(k == 1 .and. e%n_shapes == 1 .and. s%n_cells == 1, "adding to empty arrays")
+    end subroutine check_empty_arrays
 
     subroutine check_colors()
         !! Series take the theme's accents in turn; the seventh the first at

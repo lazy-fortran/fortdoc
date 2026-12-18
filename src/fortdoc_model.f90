@@ -361,7 +361,7 @@ contains
         type(run_t), allocatable :: grown(:)
         if (.not. allocated(d%runs)) allocate (d%runs(256))
         if (d%n_runs == size(d%runs)) then
-            allocate (grown(2 * d%n_runs))
+            allocate (grown(max(16, 2 * d%n_runs)))
             grown(1:d%n_runs) = d%runs(1:d%n_runs)
             call move_alloc(grown, d%runs)
         end if
@@ -382,7 +382,7 @@ contains
         type(para_t), allocatable :: grown(:)
         if (.not. allocated(d%paras)) allocate (d%paras(64))
         if (d%n_paras == size(d%paras)) then
-            allocate (grown(2 * d%n_paras))
+            allocate (grown(max(16, 2 * d%n_paras)))
             grown(1:d%n_paras) = d%paras(1:d%n_paras)
             call move_alloc(grown, d%paras)
         end if
@@ -398,7 +398,7 @@ contains
         type(table_t), allocatable :: grown(:)
         if (.not. allocated(d%tables)) allocate (d%tables(8))
         if (d%n_tables == size(d%tables)) then
-            allocate (grown(2 * d%n_tables))
+            allocate (grown(max(16, 2 * d%n_tables)))
             grown(1:d%n_tables) = d%tables(1:d%n_tables)
             call move_alloc(grown, d%tables)
         end if
@@ -417,7 +417,7 @@ contains
         type(block_t), allocatable :: grown(:)
         if (.not. allocated(d%blocks)) allocate (d%blocks(64))
         if (d%n_blocks == size(d%blocks)) then
-            allocate (grown(2 * d%n_blocks))
+            allocate (grown(max(16, 2 * d%n_blocks)))
             grown(1:d%n_blocks) = d%blocks(1:d%n_blocks)
             call move_alloc(grown, d%blocks)
         end if
@@ -436,7 +436,7 @@ contains
         integer :: j, number
         if (.not. allocated(d%notes)) allocate (d%notes(8))
         if (d%n_notes == size(d%notes)) then
-            allocate (grown(2 * d%n_notes))
+            allocate (grown(max(16, 2 * d%n_notes)))
             grown(1:d%n_notes) = d%notes(1:d%n_notes)
             call move_alloc(grown, d%notes)
         end if
@@ -457,7 +457,7 @@ contains
         type(shape_t), allocatable :: grown(:)
         if (.not. allocated(d%shapes)) allocate (d%shapes(16))
         if (d%n_shapes == size(d%shapes)) then
-            allocate (grown(2 * d%n_shapes))
+            allocate (grown(max(16, 2 * d%n_shapes)))
             grown(1:d%n_shapes) = d%shapes(1:d%n_shapes)
             call move_alloc(grown, d%shapes)
         end if
@@ -476,7 +476,7 @@ contains
         type(sheet_cell_t), allocatable :: grown(:)
         if (.not. allocated(s%cells)) allocate (s%cells(64))
         if (s%n_cells == size(s%cells)) then
-            allocate (grown(2 * s%n_cells))
+            allocate (grown(max(16, 2 * s%n_cells)))
             grown(1:s%n_cells) = s%cells(1:s%n_cells)
             call move_alloc(grown, s%cells)
         end if
