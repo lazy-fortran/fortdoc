@@ -30,6 +30,7 @@ program test_fortdoc
     call check_empty_arrays()
     call check_text_and_places()
     call check_diff()
+    call check_next_cell()
     if (failures > 0) error stop 1
     print '(a)', "fortdoc: all checks passed"
 contains
@@ -129,6 +130,32 @@ contains
         call para(e, [character(5) :: "x"], .false.)
         call check(index(doc_diff(a, e), "blocks") > 0, "another paragraph differs")
     end subroutine check_diff
+
+    subroutine check_next_cell()
+        !! Tab moves through a table's cells across rows.
+        type(document_t) :: d
+        integer :: t, p(4), k, b
+        integer, allocatable :: list(:)
+        t = doc_add_table(d)
+        deallocate (d%tables(t)%rows)
+        allocate (d%tables(t)%rows(2))
+        do k = 1, 2
+            allocate (d%tables(t)%rows(k)%cells(2))
+        end do
+        allocate (list(0))
+        do k = 1, 4
+            p(k) = doc_add_para(d, pprops_t(), rprops_t())
+            list = [integer ::]
+            call doc_add_block(d, BLOCK_PARA, p(k), list)
+            d%tables(t)%rows((k + 1) / 2)%cells(2 - mod(k, 2))%blocks = list
+        end do
+        call doc_add_block(d, BLOCK_TABLE, t, d%body)
+        b = doc_add_para(d, pprops_t(), rprops_t())
+        call check(doc_next_cell(d, p(1), 1) == p(2) .and. doc_next_cell(d, p(2), 1) == p(3), &
+            "the next cell, also in the next row")
+        call check(doc_next_cell(d, p(3), -1) == p(2) .and. doc_next_cell(d, p(4), 1) == 0 .and. &
+            doc_next_cell(d, b, 1) == 0, "the cell before, the table's end, and outside a table")
+    end subroutine check_next_cell
 
     subroutine check(ok, what)
         logical, intent(in) :: ok
