@@ -496,6 +496,8 @@ contains
         do c = 1, d%n_comments
             call doc_comment_range(d, c, first, last)
             if (j < first .or. j > last) cycle
+            ! a reader may read notes' and comments' runs amid the range's
+            if (aside(d, j)) return
             if (len(s) == 0) then
                 s = " comment " // itoa(c)
             else
@@ -503,6 +505,48 @@ contains
             end if
         end do
     end function comments_on
+
+    logical function aside(d, j)
+        !! Whether run j is in a note or a comment.
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: j
+        integer :: k
+        aside = .true.
+        do k = 1, d%n_notes
+            if (allocated(d%notes(k)%blocks)) then
+                if (in_blocks(d, d%notes(k)%blocks, j)) return
+            end if
+        end do
+        do k = 1, d%n_comments
+            if (allocated(d%comments(k)%blocks)) then
+                if (in_blocks(d, d%comments(k)%blocks, j)) return
+            end if
+        end do
+        aside = .false.
+    end function aside
+
+    recursive logical function in_blocks(d, list, j) result(yes)
+        !! Whether run j is in a paragraph of these blocks, also in tables.
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: list(:), j
+        integer :: k, r, c, x
+        yes = .true.
+        do k = 1, size(list)
+            x = d%blocks(list(k))%index
+            if (d%blocks(list(k))%kind == BLOCK_PARA) then
+                if (j >= d%paras(x)%first_run .and. j < d%paras(x)%first_run + d%paras(x)%n_runs) return
+            else if (d%blocks(list(k))%kind == BLOCK_TABLE .and. allocated(d%tables(x)%rows)) then
+                do r = 1, size(d%tables(x)%rows)
+                    if (.not. allocated(d%tables(x)%rows(r)%cells)) cycle
+                    do c = 1, size(d%tables(x)%rows(r)%cells)
+                        if (.not. allocated(d%tables(x)%rows(r)%cells(c)%blocks)) cycle
+                        if (in_blocks(d, d%tables(x)%rows(r)%cells(c)%blocks, j)) return
+                    end do
+                end do
+            end if
+        end do
+        yes = .false.
+    end function in_blocks
 
     function controls(t) result(s)
         character(*), intent(in) :: t
