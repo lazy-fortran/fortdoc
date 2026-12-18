@@ -17,4 +17,4 @@ source-form = "free"
 
 [dependencies]
 fortstd = { git = "https://github.com/lazy-fortran/fortstd.git", rev = "b4fd5052207c8229775782816e6138fcbf94fa1b" }
-fortmath = { git = "https://github.com/lazy-fortran/fortmath.git", rev = "145e96a515c4c50cca36c0e93fdfec700fd292e6" }
+fortmath = { git = "https://github.com/lazy-fortran/fortmath.git", rev = "044f4182b4b4595d083fd1b9b85914e1c860024c" }
