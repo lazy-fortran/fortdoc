@@ -133,7 +133,7 @@ contains
 
     subroutine check_diff()
         !! Documents compare by text and formatting, not by their runs.
-        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2, v1, v2, o1, o2
+        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2, v1, v2, o1, o2, s1, s2
         integer :: r
         call para(a, [character(5) :: "ab", "cd"], .false.)
         call para(b, [character(5) :: "a", "bcd"], .false.)
@@ -255,6 +255,16 @@ contains
         call check(index(doc_diff(o1, o2), "formatting") > 0, "overlapping comments' ranges differ")
         o2%comments(2)%last = 2
         call check(doc_diff(o1, o2) == "", "the comment a run shows does not count, its ranges do")
+        ! spaces between East Asian characters are not drawn in the East
+        ! Asian font, wherever the runs split
+        call para(s1, [character(16) :: "x"], .false.)
+        s1%runs(1)%text = char(227) // char(128) // char(144) // "  " // char(227) // char(128) // char(145)
+        s1%runs(1)%rp%font_ea = "SimSun"
+        call para(s2, [character(16) :: char(227) // char(128) // char(144), "-", &
+            char(227) // char(128) // char(145)], .false.)
+        s2%runs(2)%text = "  "
+        s2%runs([1, 3])%rp%font_ea = "SimSun"
+        call check(doc_diff(s1, s2) == "", "the East Asian font counts for East Asian characters only")
     end subroutine check_diff
 
     subroutine check_next_cell()
