@@ -313,6 +313,9 @@ module fortdoc_model
         logical, allocatable :: font_sigs(:), font_panose(:)
         type(note_t), allocatable :: notes(:)
         integer :: n_notes = 0
+        ! how footnotes and endnotes are numbered, by Word's names (decimal,
+        ! lowerRoman, upperRoman, lowerLetter, upperLetter)
+        character(len=16) :: footnote_format = "decimal", endnote_format = "lowerRoman"
         type(comment_t), allocatable :: comments(:)
         integer :: n_comments = 0
         ! equations of all RUN_MATH runs
