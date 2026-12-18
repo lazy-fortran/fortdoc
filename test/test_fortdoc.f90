@@ -108,7 +108,7 @@ contains
 
     subroutine check_text_and_places()
         !! Paragraph texts, and places as byte indexes and back.
-        type(document_t) :: d
+        type(document_t) :: d, e
         type(edit_place_t) :: at
         call para(d, [character(5) :: "ab", "cd"], .false.)
         call check(doc_para_text(d, 1) == "abcd", "a paragraph's text")
@@ -117,6 +117,14 @@ contains
         call check(at%run == 1 .and. at%offset == 2, "a place at a run's end stays in that run")
         at = doc_place_at(d, 1, 3)
         call check(at%run == 2 .and. at%offset == 1 .and. doc_place_index(d, at) == 3, "a place and its index")
+        ! a picture and deleted text before: indexes of the paragraph's text
+        call para(e, [character(5) :: "pic", "gone", "xy"], .false.)
+        e%runs(1)%kind = RUN_IMAGE
+        e%runs(2)%change = CHANGE_DELETE
+        call check(doc_para_text(e, 1) == "xy", "a picture and deleted text are not in the text")
+        at = doc_place_at(e, 1, 1)
+        call check(at%run == 3 .and. at%offset == 1 .and. doc_place_index(e, at) == 1, &
+            "places index the paragraph's text past a picture and deleted text")
     end subroutine check_text_and_places
 
     subroutine check_diff()
