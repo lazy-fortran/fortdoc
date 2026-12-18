@@ -223,9 +223,14 @@ contains
     end function last_text
 
     logical function ends_in_break(d, p)
+        !! The paragraph ends in a page break (after it only deleted text).
         class(document_t), intent(in) :: d
         integer, intent(in) :: p
-        ends_in_break = last_text(d, p) < d%paras(p)%first_run + d%paras(p)%n_runs - 1
+        integer :: j
+        ends_in_break = .false.
+        do j = last_text(d, p) + 1, d%paras(p)%first_run + d%paras(p)%n_runs - 1
+            if (d%runs(j)%kind == RUN_PAGE_BREAK .and. d%runs(j)%change /= CHANGE_DELETE) ends_in_break = .true.
+        end do
     end function ends_in_break
 
     logical function break_before(d, p)
