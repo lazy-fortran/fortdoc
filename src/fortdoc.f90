@@ -6,6 +6,7 @@ module fortdoc
     use fortdoc_chart
     use fortdoc_edit
     use fortdoc_compare
+    use fortdoc_symbol
     implicit none
     public
 end module fortdoc
