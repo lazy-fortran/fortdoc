@@ -81,6 +81,8 @@ module fortdoc_model
         integer :: id = -1
         character(len=64) :: author = ""
         integer, allocatable :: blocks(:)
+        ! the run its range starts before, which places a comment on no text
+        integer :: run = 0
     end type comment_t
 
     type, public :: note_t
