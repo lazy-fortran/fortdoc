@@ -157,7 +157,7 @@ contains
 
     subroutine check_next_cell()
         !! Tab moves through a table's cells across rows.
-        type(document_t) :: d
+        type(document_t) :: d, e
         integer :: t, p(4), k, b
         integer, allocatable :: list(:)
         t = doc_add_table(d)
@@ -179,6 +179,12 @@ contains
             "the next cell, also in the next row")
         call check(doc_next_cell(d, p(3), -1) == p(2) .and. doc_next_cell(d, p(4), 1) == 0 .and. &
             doc_next_cell(d, b, 1) == 0, "the cell before, the table's end, and outside a table")
+        e = d
+        list = e%tables(t)%rows(2)%cells(2)%blocks
+        k = doc_add_para(e, pprops_t(), rprops_t())
+        call doc_add_block(e, BLOCK_PARA, k, list)
+        e%tables(t)%rows(2)%cells(2)%blocks = list
+        call check(doc_diff(d, e) == "", "an empty paragraph ending a cell does not count")
     end subroutine check_next_cell
 
     subroutine check(ok, what)

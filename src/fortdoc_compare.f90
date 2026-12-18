@@ -3,7 +3,8 @@ module fortdoc_compare
     !! order, each paragraph's text with the character formatting of each
     !! stretch of it (with the document's default formatting where the
     !! text sets none), its alignment, indents, spacing and list label, and
-    !! tables cell by cell. Run boundaries, styles and the file's markup do
+    !! tables cell by cell, without the empty paragraphs that end cells. Run
+    !! boundaries, styles and the file's markup do
     !! not count, so a document written in another format and read again
     !! compares equal to the original when it looks the same.
     use fortstd, only: builder_t
@@ -98,13 +99,34 @@ contains
                         msg = where // " row " // itoa(r) // " cell " // itoa(c) // ": merging differs"
                         return
                     end if
-                    msg = blocks_diff(a, b, x%rows(r)%cells(c)%blocks, y%rows(r)%cells(c)%blocks, &
-                        where // " row " // itoa(r) // " cell " // itoa(c))
+                    msg = blocks_diff(a, b, content(a, x%rows(r)%cells(c)%blocks), &
+                        content(b, y%rows(r)%cells(c)%blocks), where // " row " // itoa(r) // " cell " // itoa(c))
                     if (len(msg) > 0) return
                 end do
             end do
         end associate
     end function table_diff
+
+    function content(d, blocks) result(list)
+        !! A cell's blocks without the empty paragraphs that end it: Word
+        !! needs one after a table and in an empty cell, OpenDocument not.
+        class(document_t), intent(in) :: d
+        integer, allocatable, intent(in) :: blocks(:)
+        integer, allocatable :: list(:)
+        integer :: n
+        allocate (list(0))
+        if (.not. allocated(blocks)) return
+        n = size(blocks)
+        do while (n > 0)
+            if (d%blocks(blocks(n))%kind /= BLOCK_PARA) exit
+            if (d%paras(d%blocks(blocks(n))%index)%n_runs > 0) exit
+            if (allocated(d%paras(d%blocks(blocks(n))%index)%label)) then
+                if (len(d%paras(d%blocks(blocks(n))%index)%label) > 0) exit
+            end if
+            n = n - 1
+        end do
+        list = blocks(1:n)
+    end function content
 
     function para_diff(a, b, pa, pb, where) result(msg)
         class(document_t), intent(in) :: a, b
