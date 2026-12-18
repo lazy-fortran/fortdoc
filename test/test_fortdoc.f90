@@ -117,7 +117,7 @@ contains
 
     subroutine check_diff()
         !! Documents compare by text and formatting, not by their runs.
-        type(document_t) :: a, b, c, e, f, g, h, k
+        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2
         integer :: r
         call para(a, [character(5) :: "ab", "cd"], .false.)
         call para(b, [character(5) :: "a", "bcd"], .false.)
@@ -152,7 +152,7 @@ contains
         g%paras(2)%pp%page_break_before = 1
         call check(doc_diff(f, g) == "", "a page break ending a paragraph is one before the next")
         g%paras(2)%pp%page_break_before = 0
-        call check(index(doc_diff(f, g), "page break") > 0, "a missing page break differs")
+        call check(index(doc_diff(f, g), "break before") > 0, "a missing page break differs")
         call para(h, [character(5) :: "ab"], .false.)
         r = doc_add_run(h, RUN_TEXT, "gone", rprops_t())
         h%runs(r)%change = CHANGE_DELETE
@@ -161,6 +161,15 @@ contains
         call para(k, [character(5) :: "ab"], .false.)
         call para(k, [character(5) :: "x"], .false.)
         call check(doc_diff(h, k) == "", "deleted text ending a paragraph is no page break")
+        ! Word's column break inside a paragraph: OpenDocument's two paragraphs
+        call para(m1, [character(5) :: "ab"], .false.)
+        r = doc_add_run(m1, RUN_COLUMN_BREAK, "", rprops_t())
+        r = doc_add_run(m1, RUN_TEXT, "cd", rprops_t())
+        m1%paras(1)%n_runs = 3
+        call para(m2, [character(5) :: "ab"], .false.)
+        call para(m2, [character(5) :: "cd"], .false.)
+        m2%paras(2)%pp%column_break_before = 1
+        call check(doc_diff(m1, m2) == "", "a column break inside a paragraph is one before its second part")
         call para(e, [character(5) :: "x"], .false.)
         call check(index(doc_diff(a, e), "blocks") > 0, "another paragraph differs")
     end subroutine check_diff
