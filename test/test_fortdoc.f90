@@ -33,6 +33,9 @@ program test_fortdoc
     call check_diff()
     call check_next_cell()
     call check_equations()
+    call check(symbol_unicode('a' // achar(239) // achar(130) // achar(176) // 'p') == &
+        achar(206) // achar(177) // achar(194) // achar(176) // achar(207) // achar(128), &
+        "Symbol's alpha, its private-use degree sign and pi in Unicode")
     if (failures > 0) error stop 1
     print '(a)', "fortdoc: all checks passed"
 contains
