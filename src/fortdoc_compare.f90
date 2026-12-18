@@ -3,13 +3,15 @@ module fortdoc_compare
     !! order, each paragraph's text with the character formatting of each
     !! stretch of it (with the document's default formatting where the
     !! text sets none), its alignment, indents, spacing and list label, and
-    !! tables cell by cell, without the empty paragraphs that end cells. Run
+    !! tables cell by cell, without the empty paragraphs that end cells, and
+    !! equations by what they show. Run
     !! boundaries, styles and the file's markup do
     !! not count, so a document written in another format and read again
     !! compares equal to the original when it looks the same.
     use fortstd, only: builder_t
     use fortdoc_props, only: rprops_t, pprops_t, UNSET, ALIGN_LEFT, merge_r
-    use fortdoc_model, only: document_t, RUN_TEXT, RUN_PAGE_BREAK, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
+    use fortdoc_model, only: document_t, RUN_TEXT, RUN_PAGE_BREAK, RUN_MATH, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
+    use fortmath_markup, only: noad_to_mathml
     implicit none
     private
 
@@ -176,12 +178,38 @@ contains
             last = mark
             if (d%runs(j)%kind == RUN_TEXT) then
                 if (allocated(d%runs(j)%text)) call b%add(d%runs(j)%text)
+            else if (d%runs(j)%kind == RUN_MATH) then
+                call b%add("<math " // equation(d, d%runs(j)%math) // ">")
             else
                 call b%add("<" // itoa(d%runs(j)%kind) // ">")
             end if
         end do
         s = b%str()
     end function styled_text
+
+    function equation(d, head) result(s)
+        !! An equation as MathML without its rows, which only group: what
+        !! it shows, however a format nests it.
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: head
+        character(len=:), allocatable :: s, m
+        integer :: k
+        m = noad_to_mathml(d%math, head)
+        s = ""
+        k = 1
+        do while (k <= len(m))
+            if (m(k:min(len(m), k + 5)) == "<mrow>") then
+                k = k + 6
+            else if (m(k:min(len(m), k + 6)) == "</mrow>") then
+                k = k + 7
+            else if (m(k:min(len(m), k + 6)) == "<mrow/>") then
+                k = k + 7
+            else
+                s = s // m(k:k)
+                k = k + 1
+            end if
+        end do
+    end function equation
 
     integer function last_text(d, p) result(j)
         !! The paragraph's last run before the page breaks that end it.

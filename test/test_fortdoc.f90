@@ -2,6 +2,7 @@ program test_fortdoc
     !! The model's property merging and an empty document.
     use fortstd, only: status_t
     use fortdoc
+    use fortmath_tex, only: latex_math_parse
     implicit none
     type(rprops_t) :: base, over, r
     type(pprops_t) :: pb, po, p
@@ -31,6 +32,7 @@ program test_fortdoc
     call check_text_and_places()
     call check_diff()
     call check_next_cell()
+    call check_equations()
     if (failures > 0) error stop 1
     print '(a)', "fortdoc: all checks passed"
 contains
@@ -186,6 +188,28 @@ contains
         e%tables(t)%rows(2)%cells(2)%blocks = list
         call check(doc_diff(d, e) == "", "an empty paragraph ending a cell does not count")
     end subroutine check_next_cell
+
+    subroutine check_equations()
+        !! Equations compare by what they show.
+        type(document_t) :: a, b, c
+        call equation(a, "x^{2}")
+        call equation(b, "x^{3}")
+        call equation(c, "x^{2}")
+        call check(doc_diff(a, c) == "", "the same equation compares equal")
+        call check(index(doc_diff(a, b), "formatting") > 0, "another equation differs")
+    end subroutine check_equations
+
+    subroutine equation(d, latex)
+        type(document_t), intent(inout) :: d
+        character(*), intent(in) :: latex
+        integer :: p, r, head
+        call latex_math_parse(latex, d%math, head)
+        p = doc_add_para(d, pprops_t(), rprops_t())
+        r = doc_add_run(d, RUN_MATH, "", rprops_t())
+        d%runs(r)%math = head
+        d%paras(p)%n_runs = 1
+        call doc_add_block(d, BLOCK_PARA, p, d%body)
+    end subroutine equation
 
     subroutine check(ok, what)
         logical, intent(in) :: ok
