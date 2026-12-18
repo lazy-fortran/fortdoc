@@ -10,8 +10,8 @@ module fortdoc_compare
     !! not count, so a document written in another format and read again
     !! compares equal to the original when it looks the same.
     use fortstd, only: builder_t
-    use fortdoc_props, only: rprops_t, pprops_t, UNSET, ALIGN_LEFT, merge_r
-    use fortdoc_model, only: document_t, table_t, VMERGE_NONE, VMERGE_RESTART, VMERGE_CONTINUE, RUN_TEXT, &
+    use fortdoc_props, only: rprops_t, pprops_t, border_t, tcprops_t, UNSET, ALIGN_LEFT, BORDER_NONE, merge_r
+    use fortdoc_model, only: document_t, table_t, section_t, VMERGE_NONE, VMERGE_RESTART, VMERGE_CONTINUE, RUN_TEXT, &
         RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, RUN_COLUMN_BREAK, RUN_MATH, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
     use fortmath_markup, only: noad_to_mathml
     implicit none
@@ -47,13 +47,107 @@ contains
         if (allocated(a%body)) na = size(a%body)
         if (allocated(b%body)) nb = size(b%body)
         msg = ""
-        if (na == 0 .and. nb == 0) return
-        if (na == 0 .or. nb == 0) then
+        if (na == 0 .neqv. nb == 0) then
             msg = "body blocks " // itoa(na) // " /= " // itoa(nb)
             return
         end if
-        msg = blocks_diff(a, b, a%body, b%body, "body")
+        if (na > 0) msg = blocks_diff(a, b, a%body, b%body, "body")
+        if (len(msg) == 0) msg = notes_diff(a, b)
+        if (len(msg) == 0) msg = comments_diff(a, b)
+        if (len(msg) == 0) msg = sections_diff(a, b)
     end function doc_diff
+
+    recursive function notes_diff(a, b) result(msg)
+        !! Footnotes and endnotes in turn: their kind and text.
+        class(document_t), intent(in) :: a, b
+        character(len=:), allocatable :: msg
+        integer :: k
+        msg = ""
+        if (a%n_notes /= b%n_notes) then
+            msg = "notes: " // itoa(a%n_notes) // " /= " // itoa(b%n_notes)
+            return
+        end if
+        do k = 1, a%n_notes
+            if (a%notes(k)%endnote .neqv. b%notes(k)%endnote) then
+                msg = "note " // itoa(k) // ": footnote and endnote"
+                return
+            end if
+            msg = list_diff(a, b, a%notes(k)%blocks, b%notes(k)%blocks, "note " // itoa(k))
+            if (len(msg) > 0) return
+        end do
+    end function notes_diff
+
+    recursive function comments_diff(a, b) result(msg)
+        !! Comments in turn: their author and text.
+        class(document_t), intent(in) :: a, b
+        character(len=:), allocatable :: msg
+        integer :: k
+        msg = ""
+        if (a%n_comments /= b%n_comments) then
+            msg = "comments: " // itoa(a%n_comments) // " /= " // itoa(b%n_comments)
+            return
+        end if
+        do k = 1, a%n_comments
+            if (trim(a%comments(k)%author) /= trim(b%comments(k)%author)) then
+                msg = "comment " // itoa(k) // ": author " // trim(a%comments(k)%author) // " /= " // &
+                    trim(b%comments(k)%author)
+                return
+            end if
+            msg = list_diff(a, b, a%comments(k)%blocks, b%comments(k)%blocks, "comment " // itoa(k))
+            if (len(msg) > 0) return
+        end do
+    end function comments_diff
+
+    recursive function sections_diff(a, b) result(msg)
+        !! Sections in turn: page size, margins, columns, and their headers
+        !! and footers (default, first page, even pages).
+        class(document_t), intent(in) :: a, b
+        character(len=:), allocatable :: msg, at
+        integer :: k, na, nb
+        msg = ""
+        na = 0
+        nb = 0
+        if (allocated(a%sections)) na = size(a%sections)
+        if (allocated(b%sections)) nb = size(b%sections)
+        if (na /= nb) then
+            msg = "sections: " // itoa(na) // " /= " // itoa(nb)
+            return
+        end if
+        do k = 1, na
+            at = "section " // itoa(k)
+            associate (x => a%sections(k), y => b%sections(k))
+                if (.not. near(x%page_w, y%page_w) .or. .not. near(x%page_h, y%page_h)) then
+                    msg = at // ": page size"
+                else if (.not. near(x%top, y%top) .or. .not. near(x%bottom, y%bottom) .or. &
+                    .not. near(x%left, y%left) .or. .not. near(x%right, y%right)) then
+                    msg = at // ": margins"
+                else if (x%columns /= y%columns) then
+                    msg = at // ": columns"
+                end if
+                if (len(msg) > 0) return
+                msg = list_diff(a, b, x%header_blocks, y%header_blocks, at // " header")
+                if (len(msg) == 0) msg = list_diff(a, b, x%footer_blocks, y%footer_blocks, at // " footer")
+                if (len(msg) == 0) msg = list_diff(a, b, x%first_header_blocks, y%first_header_blocks, &
+                    at // " first header")
+                if (len(msg) == 0) msg = list_diff(a, b, x%first_footer_blocks, y%first_footer_blocks, &
+                    at // " first footer")
+                if (len(msg) == 0) msg = list_diff(a, b, x%even_header_blocks, y%even_header_blocks, &
+                    at // " even header")
+                if (len(msg) == 0) msg = list_diff(a, b, x%even_footer_blocks, y%even_footer_blocks, &
+                    at // " even footer")
+            end associate
+            if (len(msg) > 0) return
+        end do
+    end function sections_diff
+
+    recursive function list_diff(a, b, la, lb, where) result(msg)
+        !! Two block lists that may be missing (as empty).
+        class(document_t), intent(in) :: a, b
+        integer, allocatable, intent(in) :: la(:), lb(:)
+        character(*), intent(in) :: where
+        character(len=:), allocatable :: msg
+        msg = blocks_diff(a, b, content(a, la), content(b, lb), where)
+    end function list_diff
 
     recursive function blocks_diff(a, b, ba, bb, where) result(msg)
         class(document_t), intent(in) :: a, b
@@ -175,6 +269,18 @@ contains
         integer :: r, c
         msg = ""
         associate (x => a%tables(ta), y => b%tables(tb))
+            if (allocated(x%grid) .and. allocated(y%grid)) then
+                if (size(x%grid) /= size(y%grid)) then
+                    msg = where // ": columns " // itoa(size(x%grid)) // " /= " // itoa(size(y%grid))
+                    return
+                end if
+                do c = 1, size(x%grid)
+                    if (.not. near(x%grid(c), y%grid(c))) then
+                        msg = where // ": column " // itoa(c) // " width " // itoa(x%grid(c)) // " /= " // itoa(y%grid(c))
+                        return
+                    end if
+                end do
+            end if
             if (size(x%rows) /= size(y%rows)) then
                 msg = where // ": " // itoa(size(x%rows)) // " /= " // itoa(size(y%rows)) // " rows"
                 return
@@ -182,6 +288,11 @@ contains
             do r = 1, size(x%rows)
                 if (size(x%rows(r)%cells) /= size(y%rows(r)%cells)) then
                     msg = where // " row " // itoa(r) // ": cell counts differ"
+                    return
+                end if
+                if (.not. near(x%rows(r)%height, y%rows(r)%height) .or. (x%rows(r)%height > 0 .and. &
+                    (x%rows(r)%exact .neqv. y%rows(r)%exact))) then
+                    msg = where // " row " // itoa(r) // ": height"
                     return
                 end if
                 do c = 1, size(x%rows(r)%cells)
@@ -193,6 +304,11 @@ contains
                     ! a continued cell's content does not show (Word keeps an
                     ! empty paragraph there, OpenDocument nothing)
                     if (vmerge(x, r, c) == VMERGE_CONTINUE) cycle
+                    msg = cell_props_diff(x%rows(r)%cells(c)%tc, y%rows(r)%cells(c)%tc)
+                    if (len(msg) > 0) then
+                        msg = where // " row " // itoa(r) // " cell " // itoa(c) // ": " // msg
+                        return
+                    end if
                     msg = blocks_diff(a, b, content(a, x%rows(r)%cells(c)%blocks), &
                         content(b, y%rows(r)%cells(c)%blocks), where // " row " // itoa(r) // " cell " // itoa(c))
                     if (len(msg) > 0) return
@@ -216,6 +332,37 @@ contains
                 t%rows(r + 1)%cells(j)%vmerge == VMERGE_CONTINUE) v = VMERGE_RESTART
         end do
     end function vmerge
+
+    function cell_props_diff(x, y) result(msg)
+        !! A cell's fill, vertical alignment, borders and margins.
+        type(tcprops_t), intent(in) :: x, y
+        character(len=:), allocatable :: msg
+        integer :: e
+        msg = ""
+        if (or_default(x%fill, -1) /= or_default(y%fill, -1)) then
+            msg = "fill"
+        else if (or_default(x%valign, 0) /= or_default(y%valign, 0)) then
+            msg = "vertical alignment"
+        else
+            do e = 1, 4
+                if (.not. same_border(x%edge(e), y%edge(e))) msg = "border " // itoa(e)
+                if (.not. near(x%margin(e), y%margin(e))) msg = "margin " // itoa(e)
+                if (len(msg) > 0) return
+            end do
+        end if
+    end function cell_props_diff
+
+    logical function same_border(x, y)
+        !! Borders that look alike: both none, or of one style, width (to an
+        !! eighth of a point) and colour.
+        type(border_t), intent(in) :: x, y
+        logical :: nx, ny
+        nx = x%style == UNSET .or. x%style == BORDER_NONE
+        ny = y%style == UNSET .or. y%style == BORDER_NONE
+        same_border = nx .and. ny
+        if (nx .or. ny) return
+        same_border = x%style == y%style .and. abs(x%size - y%size) <= 1 .and. max(0, x%color) == max(0, y%color)
+    end function same_border
 
     function content(d, blocks) result(list)
         !! A cell's blocks without the empty paragraphs that end it: Word
@@ -264,6 +411,14 @@ contains
             else if (or_default(x%line, 240) /= or_default(y%line, 240) .or. &
                 or_default(x%line_rule, 0) /= or_default(y%line_rule, 0)) then
                 msg = where // ": line spacing"
+            else if (tabs(x) /= tabs(y)) then
+                msg = where // ": tab stops [" // tabs(x) // "] /= [" // tabs(y) // "]"
+            else if (.not. (same_border(x%border(1), y%border(1)) .and. same_border(x%border(2), y%border(2)) .and. &
+                same_border(x%border(3), y%border(3)) .and. same_border(x%border(4), y%border(4)))) then
+                msg = where // ": borders"
+            else if (or_default(x%keep_next, 0) /= or_default(y%keep_next, 0) .or. &
+                or_default(x%keep_lines, 0) /= or_default(y%keep_lines, 0)) then
+                msg = where // ": keeping with the next or together"
             end if
         end associate
         if (len(msg) > 0) return
@@ -291,7 +446,8 @@ contains
             rp = merge_r(d%default_rp, d%runs(j)%rp)
             if (rp%vanish == 1) cycle
             ! as the reader sees it: with the document's defaults
-            mark = "{" // format_mark(merge_r(d%default_rp, d%runs(j)%rp)) // "}"
+            mark = "{" // format_mark(rp, plain_text(d, j)) // link_of(d, j) // &
+                trim(merge(" comment", "        ", d%runs(j)%comment > 0)) // "}"
             if (mark /= last) call b%add(mark)
             last = mark
             if (d%runs(j)%kind == RUN_TEXT) then
@@ -319,6 +475,16 @@ contains
             end select
         end do
     end function controls
+
+    function link_of(d, j) result(s)
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: j
+        character(len=:), allocatable :: s
+        s = ""
+        if (allocated(d%runs(j)%link)) then
+            if (len(d%runs(j)%link) > 0) s = " @" // d%runs(j)%link
+        end if
+    end function link_of
 
     function equation(d, head) result(s)
         !! An equation as MathML without its rows, which only group: what
@@ -368,15 +534,80 @@ contains
     end function equation
 
 
-    function format_mark(r) result(s)
-        type(rprops_t), intent(in) :: r
+    function tabs(p) result(s)
+        !! The tab stops: position (to 2 twips), kind and leader.
+        type(pprops_t), intent(in) :: p
         character(len=:), allocatable :: s
+        integer :: k
+        s = ""
+        do k = 1, p%n_tabs
+            s = s // itoa(p%tab_pos(k) / 2) // ":" // itoa(p%tab_kind(k)) // ":" // itoa(p%tab_leader(k)) // " "
+        end do
+    end function tabs
+
+    function plain_text(d, j) result(t)
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: j
+        character(len=:), allocatable :: t
+        t = ""
+        if (d%runs(j)%kind == RUN_TEXT .and. allocated(d%runs(j)%text)) t = d%runs(j)%text
+    end function plain_text
+
+    function format_mark(r, text) result(s)
+        !! The formatting of a run with `text`. The East Asian and complex
+        !! script fonts count only where the text has such characters, the
+        !! only text drawn in them.
+        type(rprops_t), intent(in) :: r
+        character(*), intent(in) :: text
+        character(len=:), allocatable :: s, ea, cs
+        ea = ""
+        cs = ""
+        if (has_script(text, .true.)) ea = trim(r%font_ea)
+        if (has_script(text, .false.)) cs = trim(r%font_cs)
         s = flag(r%bold, "b") // flag(r%italic, "i") // flag(r%underline, "u") // flag(r%strike, "s") // &
             flag(r%caps, "C") // flag(r%small_caps, "c") // &
             " " // itoa(or_default(r%size, 0)) // " " // trim(r%font) // " #" // &
             itoa(or_default(r%color, -1)) // " hl" // itoa(background(r)) // &
-            " v" // itoa(or_default(r%valign, 0))
+            " v" // itoa(or_default(r%valign, 0)) // " sp" // itoa(or_default(r%spacing, 0)) // &
+            " w" // itoa(or_default(r%scale, 100)) // " k" // itoa(merge(1, 0, or_default(r%kern, 0) > 0)) // &
+            " " // trim(r%lang) // " ea:" // ea // " cs:" // cs
     end function format_mark
+
+    logical function has_script(text, east_asian) result(yes)
+        !! Whether UTF-8 `text` has East Asian characters (Hangul, CJK,
+        !! kana, full-width forms), or else complex-script ones (Hebrew to
+        !! the Indic scripts, Thai and Lao, Arabic presentation forms).
+        character(*), intent(in) :: text
+        logical, intent(in) :: east_asian
+        integer :: k, n, cp, j
+        yes = .false.
+        k = 1
+        do while (k <= len(text))
+            cp = iachar(text(k:k))
+            n = 1
+            if (cp >= 240) then
+                cp = iand(cp, 7); n = 4
+            else if (cp >= 224) then
+                cp = iand(cp, 15); n = 3
+            else if (cp >= 192) then
+                cp = iand(cp, 31); n = 2
+            end if
+            do j = 1, min(n, len(text) - k + 1) - 1
+                cp = cp * 64 + iand(iachar(text(k + j:k + j)), 63)
+            end do
+            if (east_asian) then
+                yes = (cp >= int(z'1100') .and. cp <= int(z'11FF')) .or. (cp >= int(z'2E80') .and. &
+                    cp <= int(z'A4CF')) .or. (cp >= int(z'AC00') .and. cp <= int(z'D7AF')) .or. &
+                    (cp >= int(z'F900') .and. cp <= int(z'FAFF')) .or. (cp >= int(z'FE30') .and. &
+                    cp <= int(z'FE4F')) .or. (cp >= int(z'FF00') .and. cp <= int(z'FFEF')) .or. cp >= int(z'20000')
+            else
+                yes = (cp >= int(z'0590') .and. cp <= int(z'0EFF')) .or. (cp >= int(z'FB1D') .and. &
+                    cp <= int(z'FDFF')) .or. (cp >= int(z'FE70') .and. cp <= int(z'FEFF'))
+            end if
+            if (yes) return
+            k = k + n
+        end do
+    end function has_script
 
     integer function background(r) result(c)
         !! The colour behind the text: the highlight, else the shading
