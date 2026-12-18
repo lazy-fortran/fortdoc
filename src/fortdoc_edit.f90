@@ -255,10 +255,23 @@ contains
         k = 0
         if (at%para < 1 .or. at%para > d%n_paras .or. at%run == 0) return
         do j = d%paras(at%para)%first_run, at%run - 1
-            k = k + doc_run_length(d, j)
+            k = k + text_length(d, j)
         end do
-        k = k + at%offset
+        k = k + min(at%offset, text_length(d, at%run))
     end function doc_place_index
+
+    integer function text_length(d, j) result(n)
+        !! A run's length in doc_para_text: none for deleted text, pictures,
+        !! shapes and equations.
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: j
+        n = 0
+        if (d%runs(j)%change == CHANGE_DELETE) return
+        select case (d%runs(j)%kind)
+        case (RUN_TEXT, RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, RUN_COLUMN_BREAK)
+            n = doc_run_length(d, j)
+        end select
+    end function text_length
 
     type(edit_place_t) function doc_place_at(d, para, index) result(at)
         !! The place at byte `index` of a paragraph's text: in the run that
@@ -270,7 +283,7 @@ contains
         if (para < 1 .or. para > d%n_paras) return
         k = 0
         do j = d%paras(para)%first_run, d%paras(para)%first_run + d%paras(para)%n_runs - 1
-            n = doc_run_length(d, j)
+            n = text_length(d, j)
             at = edit_place_t(para, j, min(n, index - k))
             if (index - k <= n .and. d%runs(j)%kind == RUN_TEXT) return
             if (index - k < n) return
