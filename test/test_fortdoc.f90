@@ -28,6 +28,8 @@ program test_fortdoc
     call check_build()
     call check_colors()
     call check_empty_arrays()
+    call check_text_and_places()
+    call check_diff()
     if (failures > 0) error stop 1
     print '(a)', "fortdoc: all checks passed"
 contains
@@ -78,6 +80,55 @@ contains
         call check(b%sheets(1)%n_cells == 1 .and. b%sheets(1)%cells(1)%col == 3 .and. &
             b%sheets(1)%cells(1)%formula == "", "a sheet's cell")
     end subroutine check_build
+
+    subroutine para(d, texts, bold)
+        !! A body paragraph of runs with these texts, the second one bold.
+        type(document_t), intent(inout) :: d
+        character(*), intent(in) :: texts(:)
+        logical, intent(in) :: bold
+        integer :: p, r, k
+        p = doc_add_para(d, pprops_t(), rprops_t())
+        do k = 1, size(texts)
+            if (k == 2 .and. bold) then
+                r = doc_add_run(d, RUN_TEXT, trim(texts(k)), rprops_t(bold=1))
+            else
+                r = doc_add_run(d, RUN_TEXT, trim(texts(k)), rprops_t())
+            end if
+        end do
+        d%paras(p)%n_runs = d%n_runs - d%paras(p)%first_run + 1
+        call doc_add_block(d, BLOCK_PARA, p, d%body)
+    end subroutine para
+
+    subroutine check_text_and_places()
+        !! Paragraph texts, and places as byte indexes and back.
+        type(document_t) :: d
+        type(edit_place_t) :: at
+        call para(d, [character(5) :: "ab", "cd"], .false.)
+        call check(doc_para_text(d, 1) == "abcd", "a paragraph's text")
+        call check(all(doc_body_paras(d) == [1]), "the body's paragraphs")
+        at = doc_place_at(d, 1, 2)
+        call check(at%run == 1 .and. at%offset == 2, "a place at a run's end stays in that run")
+        at = doc_place_at(d, 1, 3)
+        call check(at%run == 2 .and. at%offset == 1 .and. doc_place_index(d, at) == 3, "a place and its index")
+    end subroutine check_text_and_places
+
+    subroutine check_diff()
+        !! Documents compare by text and formatting, not by their runs.
+        type(document_t) :: a, b, c, e
+        call para(a, [character(5) :: "ab", "cd"], .false.)
+        call para(b, [character(5) :: "a", "bcd"], .false.)
+        call para(c, [character(5) :: "ab", "cd"], .true.)
+        call para(e, [character(5) :: "ab", "cd"], .false.)
+        call check(doc_diff(a, b) == "", "other run boundaries compare equal")
+        call check(index(doc_diff(a, c), "formatting") > 0, "bold text differs")
+        a%paras(1)%pp%ind_left = 720
+        e%paras(1)%pp%ind_left = 721
+        call check(doc_diff(a, e) == "", "an indent a twip off compares equal")
+        e%paras(1)%pp%ind_left = 360
+        call check(index(doc_diff(a, e), "indents") > 0, "another indent differs")
+        call para(e, [character(5) :: "x"], .false.)
+        call check(index(doc_diff(a, e), "blocks") > 0, "another paragraph differs")
+    end subroutine check_diff
 
     subroutine check(ok, what)
         logical, intent(in) :: ok

@@ -1,8 +1,11 @@
 module fortdoc
-    !! The common document model: properties, the block tree and charts.
+    !! The common document model: properties, the block tree, charts, the
+    !! editing interface of documents read from files and their comparison.
     use fortdoc_props
     use fortdoc_model
     use fortdoc_chart
+    use fortdoc_edit
+    use fortdoc_compare
     implicit none
     public
 end module fortdoc

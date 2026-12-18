@@ -1,0 +1,194 @@
+module fortdoc_compare
+    !! Two documents compared as a reader sees them: the body's blocks in
+    !! order, each paragraph's text with the character formatting of each
+    !! stretch of it, its alignment, indents, spacing and list label, and
+    !! tables cell by cell. Run boundaries, styles and the file's markup do
+    !! not count, so a document written in another format and read again
+    !! compares equal to the original when it looks the same.
+    use fortstd, only: builder_t
+    use fortdoc_props, only: rprops_t, pprops_t, UNSET, ALIGN_LEFT
+    use fortdoc_model, only: document_t, RUN_TEXT, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
+    implicit none
+    private
+
+    ! lengths converted between units (twips, centimetres, inches) may
+    ! round differently by this many twips
+    integer, parameter :: TWIPS_TOLERANCE = 1
+
+    public :: doc_diff
+
+contains
+
+    function doc_diff(a, b) result(msg)
+        !! "" when both documents read the same, else the first difference.
+        class(document_t), intent(in) :: a, b
+        character(len=:), allocatable :: msg
+        integer :: na, nb
+        na = 0
+        nb = 0
+        if (allocated(a%body)) na = size(a%body)
+        if (allocated(b%body)) nb = size(b%body)
+        msg = ""
+        if (na /= nb) then
+            msg = "body blocks " // itoa(na) // " /= " // itoa(nb)
+            return
+        end if
+        if (na == 0) return
+        msg = blocks_diff(a, b, a%body, b%body, "body")
+    end function doc_diff
+
+    recursive function blocks_diff(a, b, ba, bb, where) result(msg)
+        class(document_t), intent(in) :: a, b
+        integer, intent(in) :: ba(:), bb(:)
+        character(*), intent(in) :: where
+        character(len=:), allocatable :: msg
+        integer :: k
+        msg = ""
+        if (size(ba) /= size(bb)) then
+            msg = where // ": " // itoa(size(ba)) // " /= " // itoa(size(bb)) // " blocks"
+            return
+        end if
+        do k = 1, size(ba)
+            associate (x => a%blocks(ba(k)), y => b%blocks(bb(k)))
+                if (x%kind /= y%kind) then
+                    msg = where // " block " // itoa(k) // ": paragraph and table"
+                else if (x%kind == BLOCK_PARA) then
+                    msg = para_diff(a, b, x%index, y%index, where // " paragraph " // itoa(k))
+                else if (x%kind == BLOCK_TABLE) then
+                    msg = table_diff(a, b, x%index, y%index, where // " table " // itoa(k))
+                end if
+            end associate
+            if (len(msg) > 0) return
+        end do
+    end function blocks_diff
+
+    recursive function table_diff(a, b, ta, tb, where) result(msg)
+        class(document_t), intent(in) :: a, b
+        integer, intent(in) :: ta, tb
+        character(*), intent(in) :: where
+        character(len=:), allocatable :: msg
+        integer :: r, c
+        msg = ""
+        associate (x => a%tables(ta), y => b%tables(tb))
+            if (size(x%rows) /= size(y%rows)) then
+                msg = where // ": " // itoa(size(x%rows)) // " /= " // itoa(size(y%rows)) // " rows"
+                return
+            end if
+            do r = 1, size(x%rows)
+                if (size(x%rows(r)%cells) /= size(y%rows(r)%cells)) then
+                    msg = where // " row " // itoa(r) // ": cell counts differ"
+                    return
+                end if
+                do c = 1, size(x%rows(r)%cells)
+                    if (x%rows(r)%cells(c)%span /= y%rows(r)%cells(c)%span .or. &
+                        x%rows(r)%cells(c)%vmerge /= y%rows(r)%cells(c)%vmerge) then
+                        msg = where // " row " // itoa(r) // " cell " // itoa(c) // ": merging differs"
+                        return
+                    end if
+                    msg = blocks_diff(a, b, x%rows(r)%cells(c)%blocks, y%rows(r)%cells(c)%blocks, &
+                        where // " row " // itoa(r) // " cell " // itoa(c))
+                    if (len(msg) > 0) return
+                end do
+            end do
+        end associate
+    end function table_diff
+
+    function para_diff(a, b, pa, pb, where) result(msg)
+        class(document_t), intent(in) :: a, b
+        integer, intent(in) :: pa, pb
+        character(*), intent(in) :: where
+        character(len=:), allocatable :: msg, ta, tb
+        msg = ""
+        ta = styled_text(a, pa)
+        tb = styled_text(b, pb)
+        if (ta /= tb .or. len(ta) /= len(tb)) then
+            msg = where // ": text or formatting [" // ta // "] /= [" // tb // "]"
+            return
+        end if
+        associate (x => a%paras(pa)%pp, y => b%paras(pb)%pp)
+            if (or_default(x%align, ALIGN_LEFT) /= or_default(y%align, ALIGN_LEFT)) then
+                msg = where // ": alignment"
+            else if (.not. near(x%ind_left, y%ind_left) .or. .not. near(x%ind_right, y%ind_right) &
+                .or. .not. near(x%ind_first, y%ind_first)) then
+                msg = where // ": indents"
+            else if (.not. near(x%space_before, y%space_before) .or. .not. near(x%space_after, y%space_after)) then
+                msg = where // ": spacing"
+            else if (or_default(x%line, 240) /= or_default(y%line, 240) .or. &
+                or_default(x%line_rule, 0) /= or_default(y%line_rule, 0)) then
+                msg = where // ": line spacing"
+            end if
+        end associate
+        if (len(msg) > 0) return
+        if (label(a, pa) /= label(b, pb)) msg = where // ": list label [" // label(a, pa) // "] /= [" // &
+            label(b, pb) // "]"
+    end function para_diff
+
+    function styled_text(d, p) result(s)
+        !! The paragraph's text with a marker of the formatting before each
+        !! stretch that is formatted alike.
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: p
+        character(len=:), allocatable :: s, mark, last
+        type(builder_t) :: b
+        integer :: j
+        last = ""
+        do j = d%paras(p)%first_run, d%paras(p)%first_run + d%paras(p)%n_runs - 1
+            if (d%runs(j)%change == CHANGE_DELETE) cycle
+            mark = "{" // format_mark(d%runs(j)%rp) // "}"
+            if (mark /= last) call b%add(mark)
+            last = mark
+            if (d%runs(j)%kind == RUN_TEXT) then
+                if (allocated(d%runs(j)%text)) call b%add(d%runs(j)%text)
+            else
+                call b%add("<" // itoa(d%runs(j)%kind) // ">")
+            end if
+        end do
+        s = b%str()
+    end function styled_text
+
+    function format_mark(r) result(s)
+        type(rprops_t), intent(in) :: r
+        character(len=:), allocatable :: s
+        s = flag(r%bold, "b") // flag(r%italic, "i") // flag(r%underline, "u") // flag(r%strike, "s") // &
+            flag(r%caps, "C") // flag(r%small_caps, "c") // flag(r%vanish, "h") // &
+            " " // itoa(or_default(r%size, 0)) // " " // trim(r%font) // " #" // &
+            itoa(or_default(r%color, -1)) // " hl" // itoa(or_default(r%highlight, -1)) // &
+            " v" // itoa(or_default(r%valign, 0))
+    end function format_mark
+
+    function label(d, p) result(s)
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: p
+        character(len=:), allocatable :: s
+        s = ""
+        if (allocated(d%paras(p)%label)) s = d%paras(p)%label
+    end function label
+
+    function flag(v, c) result(s)
+        integer, intent(in) :: v
+        character(*), intent(in) :: c
+        character(len=:), allocatable :: s
+        s = ""
+        if (v /= UNSET .and. v > 0) s = c
+    end function flag
+
+    integer function or_default(v, default) result(r)
+        integer, intent(in) :: v, default
+        r = v
+        if (v == UNSET) r = default
+    end function or_default
+
+    logical function near(x, y)
+        integer, intent(in) :: x, y
+        near = abs(or_default(x, 0) - or_default(y, 0)) <= TWIPS_TOLERANCE
+    end function near
+
+    function itoa(i) result(s)
+        integer, intent(in) :: i
+        character(len=:), allocatable :: s
+        character(len=16) :: buf
+        write (buf, '(i0)') i
+        s = trim(buf)
+    end function itoa
+
+end module fortdoc_compare
