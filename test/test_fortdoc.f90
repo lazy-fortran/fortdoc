@@ -121,7 +121,7 @@ contains
 
     subroutine check_diff()
         !! Documents compare by text and formatting, not by their runs.
-        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2
+        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2, v1, v2
         integer :: r
         call para(a, [character(5) :: "ab", "cd"], .false.)
         call para(b, [character(5) :: "a", "bcd"], .false.)
@@ -180,6 +180,10 @@ contains
         r = doc_add_run(t2, RUN_TEXT, "b", rprops_t())
         t2%paras(1)%n_runs = 3
         call check(doc_diff(t1, t2) == "", "a line feed in text is a line break")
+        call para(v1, [character(5) :: "a", "b"], .false.)
+        v1%runs(2)%rp%vanish = 1
+        call para(v2, [character(5) :: "a"], .false.)
+        call check(doc_diff(v1, v2) == "", "hidden text does not count")
         ! a list paragraph that starts with a page break shows its label after it
         call para(u1, [character(5) :: "x"], .false.)
         call para(u1, [character(5) :: "item"], .false.)

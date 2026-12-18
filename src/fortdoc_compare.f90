@@ -282,10 +282,14 @@ contains
         type(piece_t), intent(in) :: x
         character(len=:), allocatable :: s, mark, last
         type(builder_t) :: b
+        type(rprops_t) :: rp
         integer :: j
         last = ""
         do j = x%lo, x%hi
             if (d%runs(j)%change == CHANGE_DELETE) cycle
+            ! hidden text does not show (Word's reader leaves it out)
+            rp = merge_r(d%default_rp, d%runs(j)%rp)
+            if (rp%vanish == 1) cycle
             ! as the reader sees it: with the document's defaults
             mark = "{" // format_mark(merge_r(d%default_rp, d%runs(j)%rp)) // "}"
             if (mark /= last) call b%add(mark)
@@ -368,7 +372,7 @@ contains
         type(rprops_t), intent(in) :: r
         character(len=:), allocatable :: s
         s = flag(r%bold, "b") // flag(r%italic, "i") // flag(r%underline, "u") // flag(r%strike, "s") // &
-            flag(r%caps, "C") // flag(r%small_caps, "c") // flag(r%vanish, "h") // &
+            flag(r%caps, "C") // flag(r%small_caps, "c") // &
             " " // itoa(or_default(r%size, 0)) // " " // trim(r%font) // " #" // &
             itoa(or_default(r%color, -1)) // " hl" // itoa(background(r)) // &
             " v" // itoa(or_default(r%valign, 0))
