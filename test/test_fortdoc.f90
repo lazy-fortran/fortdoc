@@ -110,6 +110,22 @@ contains
         call doc_add_block(d, BLOCK_PARA, p, d%body)
     end subroutine para
 
+    subroutine aside_para(d, text)
+        !! A paragraph with this text as the text of comment 1.
+        type(document_t), intent(inout) :: d
+        character(*), intent(in) :: text
+        integer :: p, r
+        if (.not. allocated(d%comments)) then
+            allocate (d%comments(1))
+            d%n_comments = 1
+            allocate (d%comments(1)%blocks(0))
+        end if
+        p = doc_add_para(d, pprops_t(), rprops_t())
+        r = doc_add_run(d, RUN_TEXT, text, rprops_t())
+        d%paras(p)%n_runs = 1
+        call doc_add_block(d, BLOCK_PARA, p, d%comments(1)%blocks)
+    end subroutine aside_para
+
     subroutine check_text_and_places()
         !! Paragraph texts, and places as byte indexes and back.
         type(document_t) :: d, e
@@ -133,7 +149,7 @@ contains
 
     subroutine check_diff()
         !! Documents compare by text and formatting, not by their runs.
-        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2, v1, v2, o1, o2, s1, s2
+        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2, v1, v2, o1, o2, s1, s2, n1, n2
         integer :: r
         call para(a, [character(5) :: "ab", "cd"], .false.)
         call para(b, [character(5) :: "a", "bcd"], .false.)
@@ -265,6 +281,18 @@ contains
         s2%runs(2)%text = "  "
         s2%runs([1, 3])%rp%font_ea = "SimSun"
         call check(doc_diff(s1, s2) == "", "the East Asian font counts for East Asian characters only")
+        ! a comment's own text, read amid its range or after the body
+        call para(n1, [character(5) :: "a"], .false.)
+        call aside_para(n1, "why")
+        call para(n1, [character(5) :: "b"], .false.)
+        n1%comments(1)%run = 1
+        n1%comments(1)%last = 3
+        call para(n2, [character(5) :: "a"], .false.)
+        call para(n2, [character(5) :: "b"], .false.)
+        call aside_para(n2, "why")
+        n2%comments(1)%run = 1
+        n2%comments(1)%last = 2
+        call check(doc_diff(n1, n2) == "", "a comment's range holds no runs of comments: " // doc_diff(n1, n2))
     end subroutine check_diff
 
     subroutine check_next_cell()
