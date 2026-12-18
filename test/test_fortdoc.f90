@@ -149,7 +149,7 @@ contains
 
     subroutine check_diff()
         !! Documents compare by text and formatting, not by their runs.
-        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2, v1, v2, o1, o2, s1, s2, n1, n2
+        type(document_t) :: a, b, c, e, f, g, h, k, m1, m2, t1, t2, u1, u2, v1, v2, o1, o2, s1, s2, n1, n2, c1, c2
         integer :: r
         call para(a, [character(5) :: "ab", "cd"], .false.)
         call para(b, [character(5) :: "a", "bcd"], .false.)
@@ -211,7 +211,8 @@ contains
         call para(h, [character(5) :: "x"], .false.)
         call para(k, [character(5) :: "ab"], .false.)
         call para(k, [character(5) :: "x"], .false.)
-        call check(doc_diff(h, k) == "", "deleted text ending a paragraph is no page break")
+        call check(index(doc_diff(h, k), "tracked changes") == 1, &
+            "deleted text ending a paragraph is no page break, only a change")
         ! Word's column break inside a paragraph: OpenDocument's two paragraphs
         call para(m1, [character(5) :: "ab"], .false.)
         r = doc_add_run(m1, RUN_COLUMN_BREAK, "", rprops_t())
@@ -293,6 +294,19 @@ contains
         n2%comments(1)%run = 1
         n2%comments(1)%last = 2
         call check(doc_diff(n1, n2) == "", "a comment's range holds no runs of comments: " // doc_diff(n1, n2))
+        ! tracked changes count by what they insert or delete and by whom
+        call para(c1, [character(5) :: "a", "b", "c"], .false.)
+        c2 = c1
+        c1%runs(2)%change = CHANGE_INSERT
+        c1%runs(2)%author = "A"
+        call check(index(doc_diff(c1, c2), "tracked changes") > 0, "an insertion differs from plain text")
+        c2%runs(2)%change = CHANGE_INSERT
+        c2%runs(2)%author = "B"
+        call check(index(doc_diff(c1, c2), "tracked changes") > 0, "insertions by others differ")
+        c2%runs(2)%author = "A"
+        c1%runs(3)%change = CHANGE_DELETE
+        c2%paras(1)%n_runs = 2
+        call check(index(doc_diff(c1, c2), "tracked changes") > 0, "deleted text counts")
     end subroutine check_diff
 
     subroutine check_next_cell()

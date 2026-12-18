@@ -13,7 +13,7 @@ module fortdoc_compare
     use fortdoc_props, only: rprops_t, pprops_t, border_t, tcprops_t, UNSET, ALIGN_LEFT, BORDER_NONE, merge_r
     use fortdoc_model, only: document_t, table_t, section_t, VMERGE_NONE, VMERGE_RESTART, VMERGE_CONTINUE, RUN_TEXT, &
         doc_comment_range, &
-        RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, RUN_COLUMN_BREAK, RUN_MATH, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
+        RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, RUN_COLUMN_BREAK, RUN_MATH, CHANGE_DELETE, CHANGE_NONE, CHANGE_INSERT, BLOCK_PARA, BLOCK_TABLE
     use fortmath_markup, only: noad_to_mathml
     implicit none
     private
@@ -53,10 +53,97 @@ contains
             return
         end if
         if (na > 0) msg = blocks_diff(a, b, a%body, b%body, "body")
+        if (len(msg) == 0) msg = changes_diff(a, b)
         if (len(msg) == 0) msg = notes_diff(a, b)
         if (len(msg) == 0) msg = comments_diff(a, b)
         if (len(msg) == 0) msg = sections_diff(a, b)
     end function doc_diff
+
+    function changes_diff(a, b) result(msg)
+        !! The tracked changes of the body, its notes and its comments in
+        !! turn: what each inserts or deletes, and by whom.
+        class(document_t), intent(in) :: a, b
+        character(len=:), allocatable :: msg, ca, cb
+        integer :: i
+        msg = ""
+        ca = changes(a)
+        cb = changes(b)
+        if (ca == cb .and. len(ca) == len(cb)) return
+        i = 1
+        do while (i <= min(len(ca), len(cb)))
+            if (ca(i:i) /= cb(i:i)) exit
+            i = i + 1
+        end do
+        msg = "tracked changes: [" // ca(max(1, i - 40):min(len(ca), i + 40)) // "] /= [" // &
+            cb(max(1, i - 40):min(len(cb), i + 40)) // "]"
+    end function changes_diff
+
+    function changes(d) result(s)
+        class(document_t), intent(in) :: d
+        character(len=:), allocatable :: s
+        type(builder_t) :: b
+        character(len=:), allocatable :: last
+        integer :: k
+        last = ""
+        if (allocated(d%body)) call changes_in(d, d%body, b, last)
+        do k = 1, d%n_notes
+            if (allocated(d%notes(k)%blocks)) call changes_in(d, d%notes(k)%blocks, b, last)
+        end do
+        do k = 1, d%n_comments
+            if (allocated(d%comments(k)%blocks)) call changes_in(d, d%comments(k)%blocks, b, last)
+        end do
+        s = b%str()
+    end function changes
+
+    recursive subroutine changes_in(d, list, b, last)
+        !! "{+author}" or "{-author}" before each changed stretch and its
+        !! text, "{}" before unchanged text, a paragraph's mark as "/".
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: list(:)
+        type(builder_t), intent(inout) :: b
+        character(len=:), allocatable, intent(inout) :: last
+        character(len=:), allocatable :: mark
+        integer :: k, r, c, x, j
+        do k = 1, size(list)
+            x = d%blocks(list(k))%index
+            if (d%blocks(list(k))%kind == BLOCK_PARA) then
+                do j = d%paras(x)%first_run, d%paras(x)%first_run + d%paras(x)%n_runs - 1
+                    ! empty text changes nothing
+                    if (d%runs(j)%kind == RUN_TEXT .and. len(plain_text(d, j)) == 0) cycle
+                    mark = change_mark(d%runs(j)%change, d%runs(j)%author)
+                    if (mark /= last) call b%add(mark)
+                    last = mark
+                    if (d%runs(j)%change /= CHANGE_NONE) call b%add(plain_text(d, j))
+                end do
+                mark = change_mark(d%paras(x)%mark_change, "")
+                if (mark /= last) call b%add(mark)
+                last = mark
+                if (d%paras(x)%mark_change /= CHANGE_NONE) call b%add("/")
+            else if (d%blocks(list(k))%kind == BLOCK_TABLE .and. allocated(d%tables(x)%rows)) then
+                do r = 1, size(d%tables(x)%rows)
+                    if (.not. allocated(d%tables(x)%rows(r)%cells)) cycle
+                    do c = 1, size(d%tables(x)%rows(r)%cells)
+                        if (allocated(d%tables(x)%rows(r)%cells(c)%blocks)) &
+                            call changes_in(d, d%tables(x)%rows(r)%cells(c)%blocks, b, last)
+                    end do
+                end do
+            end if
+        end do
+    end subroutine changes_in
+
+    function change_mark(change, author) result(s)
+        integer, intent(in) :: change
+        character(*), intent(in) :: author
+        character(len=:), allocatable :: s
+        select case (change)
+        case (CHANGE_INSERT)
+            s = "{+" // trim(author) // "}"
+        case (CHANGE_DELETE)
+            s = "{-" // trim(author) // "}"
+        case default
+            s = "{}"
+        end select
+    end function change_mark
 
     recursive function notes_diff(a, b) result(msg)
         !! Footnotes and endnotes in turn: their kind and text.
