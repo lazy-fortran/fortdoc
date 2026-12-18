@@ -3,6 +3,7 @@ program test_fortdoc
     use fortstd, only: status_t
     use fortdoc
     use fortmath_tex, only: latex_math_parse
+    use fortmath_list, only: math_field_t, FIELD_TEXT, MV_ITALIC
     implicit none
     type(rprops_t) :: base, over, r
     type(pprops_t) :: pb, po, p
@@ -227,12 +228,17 @@ contains
 
     subroutine check_equations()
         !! Equations compare by what they show.
-        type(document_t) :: a, b, c
+        type(document_t) :: a, b, c, e, f
         call equation(a, "x^{2}")
         call equation(b, "x^{3}")
         call equation(c, "x^{2}")
         call check(doc_diff(a, c) == "", "the same equation compares equal")
         call check(index(doc_diff(a, b), "formatting") > 0, "another equation differs")
+        call equation(e, "q")
+        ! one italic identifier of two letters, as MathML's mi gives it
+        e%math%noads(e%runs(1)%math)%nucleus = math_field_t(kind=FIELD_TEXT, text="ab", variant=MV_ITALIC)
+        call equation(f, "ab")
+        call check(doc_diff(e, f) == "", "italic letters as one identifier or one each compare equal: " // doc_diff(e, f))
     end subroutine check_equations
 
     subroutine equation(d, latex)

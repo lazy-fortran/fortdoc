@@ -303,7 +303,7 @@ contains
         class(document_t), intent(in) :: d
         integer, intent(in) :: head
         character(len=:), allocatable :: s, m
-        integer :: k
+        integer :: k, j
         m = noad_to_mathml(d%math, head)
         s = ""
         k = 1
@@ -314,11 +314,34 @@ contains
                 k = k + 7
             else if (m(k:min(len(m), k + 6)) == "<mrow/>") then
                 k = k + 7
+            else if (m(k:min(len(m), k + 24)) == '<mi mathvariant="italic">') then
+                ! italic letters as one identifier or one each look the same
+                j = index(m(k:), "</mi>") + k - 1
+                call letters(m(k + 25:j - 1))
+                k = j + 5
             else
                 s = s // m(k:k)
                 k = k + 1
             end if
         end do
+    contains
+        subroutine letters(t)
+            character(*), intent(in) :: t
+            integer :: i, n
+            i = 1
+            do while (i <= len(t))
+                n = 1
+                if (iachar(t(i:i)) >= 240) then
+                    n = 4
+                else if (iachar(t(i:i)) >= 224) then
+                    n = 3
+                else if (iachar(t(i:i)) >= 192) then
+                    n = 2
+                end if
+                s = s // "<mi>" // t(i:min(len(t), i + n - 1)) // "</mi>"
+                i = i + n
+            end do
+        end subroutine letters
     end function equation
 
 
