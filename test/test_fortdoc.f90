@@ -122,6 +122,11 @@ contains
         call para(e, [character(5) :: "ab", "cd"], .false.)
         call check(doc_diff(a, b) == "", "other run boundaries compare equal")
         call check(index(doc_diff(a, c), "formatting") > 0, "bold text differs")
+        c = a
+        c%runs(1)%rp%shade = int(z'FFFF00')
+        b = a
+        b%runs(1)%rp%highlight = int(z'FFFF00')
+        call check(doc_diff(b, c) == "", "a highlight and a shading of one colour compare equal")
         a%paras(1)%pp%ind_left = 720
         e%paras(1)%pp%ind_left = 721
         call check(doc_diff(a, e) == "", "an indent a twip off compares equal")
