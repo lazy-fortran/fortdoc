@@ -64,7 +64,7 @@ module fortdoc_model
         integer :: math = 0
         logical :: display = .false.
         ! a tracked change: CHANGE_INSERT or CHANGE_DELETE, by its author; the
-        ! comment whose range holds the run (index into docx_t%comments)
+        ! comment whose range holds the run, the innermost where ranges overlap
         integer :: change = CHANGE_NONE
         ! the first and last child element of the w:r that the run comes from
         ! (its w:t elements, a w:tab, a w:drawing, ...), the span an edit
@@ -81,8 +81,10 @@ module fortdoc_model
         integer :: id = -1
         character(len=64) :: author = ""
         integer, allocatable :: blocks(:)
-        ! the run its range starts before, which places a comment on no text
-        integer :: run = 0
+        ! the run its range starts before and the last run it holds; a
+        ! comment on no text has last < run and stands in paragraph `para`,
+        ! at its end where run is past the paragraph's runs (0: unknown)
+        integer :: run = 0, last = 0, para = 0
     end type comment_t
 
     type, public :: note_t
@@ -353,7 +355,7 @@ module fortdoc_model
     end type document_t
 
     public :: doc_add_run, doc_add_para, doc_add_table, doc_add_block, doc_add_note, doc_add_section, doc_add_shape
-    public :: sheet_add_cell
+    public :: sheet_add_cell, doc_comment_range
 
 contains
 
@@ -499,6 +501,25 @@ contains
         d%sections = [d%sections, s]
         k = size(d%sections)
     end function doc_add_section
+
+    subroutine doc_comment_range(d, c, first, last)
+        !! The runs comment c's range holds, first to last; last < first for
+        !! a comment on no text, which stands before run first.
+        class(document_t), intent(in) :: d
+        integer, intent(in) :: c
+        integer, intent(out) :: first, last
+        integer :: j
+        first = d%comments(c)%run
+        last = d%comments(c)%last
+        if (first > 0 .and. last >= first) return
+        last = first - 1
+        ! a model that marks only the comment's runs
+        do j = 1, d%n_runs
+            if (d%runs(j)%comment /= c) cycle
+            if (last < first) first = j
+            last = j
+        end do
+    end subroutine doc_comment_range
 
     subroutine document_image(self, name, data, st)
         !! The bytes of picture `name`; a reader's document gives them from
