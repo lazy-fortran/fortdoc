@@ -152,9 +152,17 @@ contains
         s = flag(r%bold, "b") // flag(r%italic, "i") // flag(r%underline, "u") // flag(r%strike, "s") // &
             flag(r%caps, "C") // flag(r%small_caps, "c") // flag(r%vanish, "h") // &
             " " // itoa(or_default(r%size, 0)) // " " // trim(r%font) // " #" // &
-            itoa(or_default(r%color, -1)) // " hl" // itoa(or_default(r%highlight, -1)) // &
+            itoa(or_default(r%color, -1)) // " hl" // itoa(background(r)) // &
             " v" // itoa(or_default(r%valign, 0))
     end function format_mark
+
+    integer function background(r) result(c)
+        !! The colour behind the text: the highlight, else the shading
+        !! (OpenDocument has one background for both).
+        type(rprops_t), intent(in) :: r
+        c = or_default(r%highlight, -1)
+        if (c < 0) c = or_default(r%shade, -1)
+    end function background
 
     function label(d, p) result(s)
         class(document_t), intent(in) :: d
