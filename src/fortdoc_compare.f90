@@ -446,10 +446,10 @@ contains
         !! stretch that is formatted alike.
         class(document_t), intent(in) :: d
         type(piece_t), intent(in) :: x
-        character(len=:), allocatable :: s, mark, last
+        character(len=:), allocatable :: s, mark, last, t, tail
         type(builder_t) :: b
         type(rprops_t) :: rp
-        integer :: j
+        integer :: j, k, e
         last = ""
         do j = x%lo, x%hi
             if (d%runs(j)%change == CHANGE_DELETE) cycle
@@ -457,13 +457,26 @@ contains
             rp = merge_r(d%default_rp, d%runs(j)%rp)
             if (rp%vanish == 1) cycle
             ! as the reader sees it: with the document's defaults
-            mark = "{" // format_mark(rp, plain_text(d, j)) // link_of(d, j) // comments_on(d, j) // "}"
+            tail = link_of(d, j) // comments_on(d, j) // "}"
+            if (d%runs(j)%kind == RUN_TEXT) then
+                ! each stretch of one script with its font; a tab or line
+                ! feed in text is a tab or a line break
+                t = plain_text(d, j)
+                k = 1
+                do while (k <= len(t))
+                    e = script_end(t, k)
+                    mark = "{" // format_mark(rp, t(k:e)) // tail
+                    if (mark /= last) call b%add(mark)
+                    last = mark
+                    call b%add(controls(t(k:e)))
+                    k = e + 1
+                end do
+                cycle
+            end if
+            mark = "{" // format_mark(rp, plain_text(d, j)) // tail
             if (mark /= last) call b%add(mark)
             last = mark
-            if (d%runs(j)%kind == RUN_TEXT) then
-                ! a tab or line feed in text is a tab or a line break
-                if (allocated(d%runs(j)%text)) call b%add(controls(d%runs(j)%text))
-            else if (d%runs(j)%kind == RUN_MATH) then
+            if (d%runs(j)%kind == RUN_MATH) then
                 call b%add("<math " // equation(d, d%runs(j)%math) // ">")
             else
                 call b%add("<" // itoa(d%runs(j)%kind) // ">")
@@ -601,6 +614,44 @@ contains
             " w" // itoa(or_default(r%scale, 100)) // " k" // itoa(merge(1, 0, or_default(r%kern, 0) > 0)) // &
             " " // trim(r%lang) // " ea:" // ea // " cs:" // cs
     end function format_mark
+
+    integer function script_end(t, k) result(e)
+        !! The end of the stretch of UTF-8 text t from byte k whose
+        !! characters are all East Asian, all complex-script or all neither.
+        character(*), intent(in) :: t
+        integer, intent(in) :: k
+        integer :: n, kind
+        kind = -1
+        e = k - 1
+        do while (e < len(t))
+            n = 1
+            if (iachar(t(e + 1:e + 1)) >= 240) then
+                n = 4
+            else if (iachar(t(e + 1:e + 1)) >= 224) then
+                n = 3
+            else if (iachar(t(e + 1:e + 1)) >= 192) then
+                n = 2
+            end if
+            n = min(n, len(t) - e)
+            if (kind == -1) then
+                kind = script_of(t(e + 1:e + n))
+            else if (script_of(t(e + 1:e + n)) /= kind) then
+                return
+            end if
+            e = e + n
+        end do
+    end function script_end
+
+    integer function script_of(c) result(kind)
+        !! 1 for an East Asian character, 2 for a complex-script one, else 0.
+        character(*), intent(in) :: c
+        kind = 0
+        if (has_script(c, .true.)) then
+            kind = 1
+        else if (has_script(c, .false.)) then
+            kind = 2
+        end if
+    end function script_of
 
     logical function has_script(text, east_asian) result(yes)
         !! Whether UTF-8 `text` has East Asian characters (Hangul, CJK,
