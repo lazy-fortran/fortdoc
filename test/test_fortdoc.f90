@@ -196,7 +196,7 @@ contains
 
     subroutine check_next_cell()
         !! Tab moves through a table's cells across rows.
-        type(document_t) :: d, e
+        type(document_t) :: d, e, f
         integer :: t, p(4), k, b
         integer, allocatable :: list(:)
         t = doc_add_table(d)
@@ -224,6 +224,18 @@ contains
         call doc_add_block(e, BLOCK_PARA, k, list)
         e%tables(t)%rows(2)%cells(2)%blocks = list
         call check(doc_diff(d, e) == "", "an empty paragraph ending a cell does not count")
+        ! a merge that continues nowhere, and a continued cell's content
+        e = d
+        e%tables(t)%rows(2)%cells(1)%vmerge = VMERGE_RESTART
+        call check(doc_diff(d, e) == "", "a merge that continues nowhere is none")
+        e%tables(t)%rows(1)%cells(1)%vmerge = VMERGE_RESTART
+        e%tables(t)%rows(2)%cells(1)%vmerge = VMERGE_CONTINUE
+        k = doc_add_run(e, RUN_TEXT, "hidden", rprops_t())
+        e%paras(p(3))%first_run = k
+        e%paras(p(3))%n_runs = 1
+        f = e
+        f%tables(t)%rows(2)%cells(1)%blocks = [integer ::]
+        call check(doc_diff(e, f) == "", "a continued cell's content does not count")
     end subroutine check_next_cell
 
     subroutine check_equations()

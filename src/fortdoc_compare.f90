@@ -11,8 +11,8 @@ module fortdoc_compare
     !! compares equal to the original when it looks the same.
     use fortstd, only: builder_t
     use fortdoc_props, only: rprops_t, pprops_t, UNSET, ALIGN_LEFT, merge_r
-    use fortdoc_model, only: document_t, RUN_TEXT, RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, RUN_COLUMN_BREAK, RUN_MATH, CHANGE_DELETE, &
-        BLOCK_PARA, BLOCK_TABLE
+    use fortdoc_model, only: document_t, table_t, VMERGE_NONE, VMERGE_RESTART, VMERGE_CONTINUE, RUN_TEXT, &
+        RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, RUN_COLUMN_BREAK, RUN_MATH, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
     use fortmath_markup, only: noad_to_mathml
     implicit none
     private
@@ -186,10 +186,13 @@ contains
                 end if
                 do c = 1, size(x%rows(r)%cells)
                     if (x%rows(r)%cells(c)%span /= y%rows(r)%cells(c)%span .or. &
-                        x%rows(r)%cells(c)%vmerge /= y%rows(r)%cells(c)%vmerge) then
+                        vmerge(x, r, c) /= vmerge(y, r, c)) then
                         msg = where // " row " // itoa(r) // " cell " // itoa(c) // ": merging differs"
                         return
                     end if
+                    ! a continued cell's content does not show (Word keeps an
+                    ! empty paragraph there, OpenDocument nothing)
+                    if (vmerge(x, r, c) == VMERGE_CONTINUE) cycle
                     msg = blocks_diff(a, b, content(a, x%rows(r)%cells(c)%blocks), &
                         content(b, y%rows(r)%cells(c)%blocks), where // " row " // itoa(r) // " cell " // itoa(c))
                     if (len(msg) > 0) return
@@ -197,6 +200,22 @@ contains
             end do
         end associate
     end function table_diff
+
+    integer function vmerge(t, r, c) result(v)
+        !! A cell's vertical merging as it shows: the start of a merge only
+        !! where the next row continues it.
+        type(table_t), intent(in) :: t
+        integer, intent(in) :: r, c
+        integer :: j
+        v = t%rows(r)%cells(c)%vmerge
+        if (v /= VMERGE_RESTART) return
+        v = VMERGE_NONE
+        if (r == size(t%rows)) return
+        do j = 1, size(t%rows(r + 1)%cells)
+            if (t%rows(r + 1)%cells(j)%col == t%rows(r)%cells(c)%col .and. &
+                t%rows(r + 1)%cells(j)%vmerge == VMERGE_CONTINUE) v = VMERGE_RESTART
+        end do
+    end function vmerge
 
     function content(d, blocks) result(list)
         !! A cell's blocks without the empty paragraphs that end it: Word
