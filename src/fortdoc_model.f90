@@ -264,6 +264,9 @@ module fortdoc_model
         ! and their width and length as sm, med or lg
         character(len=8) :: head = "", tail = ""
         character(len=3) :: head_w = "med", head_len = "med", tail_w = "med", tail_len = "med"
+        ! a connector: the ids of the shapes its start and end are glued to
+        ! (0 for a loose end)
+        integer :: glued_from = 0, glued_to = 0
     end type shape_t
 
     type, public :: slide_t
