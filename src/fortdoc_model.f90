@@ -227,6 +227,9 @@ module fortdoc_model
         !! stops for none.
         integer, allocatable :: colours(:)
         real, allocatable :: at(:)
+        ! each stop's opacity in thousandths of a percent (100000 opaque);
+        ! not allocated when all are opaque
+        integer, allocatable :: alphas(:)
         real :: angle = 0.0
         logical :: scaled = .false., radial = .false.
         real :: centre(2) = 0.5
@@ -286,6 +289,8 @@ module fortdoc_model
         integer :: glued_from = 0, glued_to = 0
         ! a gradient fill (`fill` then holds its mean colour)
         type(gradient_t) :: gradient
+        ! the fill's opacity in thousandths of a percent (100000 opaque)
+        integer :: fill_alpha = 100000
     end type shape_t
 
     type, public :: slide_t
