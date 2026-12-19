@@ -100,6 +100,9 @@ module fortdoc_model
         type(rprops_t) :: mark          ! properties of the paragraph's text before runs
         integer :: first_run = 1, n_runs = 0, part = 1, node = 0
         integer :: level = -1           ! outline level 0..8, -1 body text
+        ! on a slide: the click that shows it and the one that removes it
+        ! (0: shown from the start, never removed)
+        integer :: appear = 0, leave = 0
         character(len=:), allocatable :: label  ! list number or bullet
         type(rprops_t) :: label_rp
         integer :: label_indent = 0     ! twips from the left indent to the text
@@ -221,13 +224,18 @@ module fortdoc_model
         integer :: table = 0
         integer, allocatable :: children(:)
         character(len=64) :: name = ""
+        ! its id on the slide (p:cNvPr), the click that shows it and the one
+        ! that removes it (0: shown from the start, never removed)
+        integer :: id = 0, appear = 0, leave = 0
         ! a chart: its index in the document's charts
         integer :: chart = 0
     end type shape_t
 
     type, public :: slide_t
-        !! A slide: its shapes in drawing order and background colour.
+        !! A slide: its shapes in drawing order and background colour, and
+        !! the clicks of its builds.
         integer, allocatable :: shapes(:)
+        integer :: steps = 0
         integer :: background = int(z'FFFFFF')
         logical :: hidden = .false.
         character(len=:), allocatable :: background_image
