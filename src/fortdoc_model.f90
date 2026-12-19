@@ -259,6 +259,11 @@ module fortdoc_model
         type(geom_path_t), allocatable :: paths(:)
         integer(int64) :: text_box(4) = -1
         real, allocatable :: sites(:, :)
+        ! the outline's ends: DrawingML's arrowhead at its start (head) and
+        ! end (tail), "" for none (triangle, arrow, stealth, diamond, oval),
+        ! and their width and length as sm, med or lg
+        character(len=8) :: head = "", tail = ""
+        character(len=3) :: head_w = "med", head_len = "med", tail_w = "med", tail_len = "med"
     end type shape_t
 
     type, public :: slide_t
