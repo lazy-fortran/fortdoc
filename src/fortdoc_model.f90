@@ -201,6 +201,23 @@ module fortdoc_model
     integer, parameter, public :: ANCHOR_TOP = 0, ANCHOR_MIDDLE = 1, ANCHOR_BOTTOM = 2
     integer, parameter :: CELL_BOTTOM_ALIGN = 2
 
+    ! a geometry path's segments and how it is painted
+    integer, parameter, public :: PATH_MOVE = 1, PATH_LINE = 2, PATH_CUBIC = 3, PATH_CLOSE = 4
+    integer, parameter, public :: PATH_FILL_NONE = 0, PATH_FILL_NORM = 1, PATH_FILL_LIGHTEN = 2, &
+        PATH_FILL_LIGHTEN_LESS = 3, PATH_FILL_DARKEN = 4, PATH_FILL_DARKEN_LESS = 5
+
+    type, public :: geom_path_t
+        !! One path of a shape's outline in EMU from the frame's top left,
+        !! before rotation and flips: segments `ops` (PATH_*), each taking
+        !! its points from `pts` in turn (a move and a line one, a cubic
+        !! three, a close none); filled as `fill` (PATH_FILL_*, the shades
+        !! darken or lighten the shape's fill) and stroked or not.
+        integer, allocatable :: ops(:)
+        real, allocatable :: pts(:, :)
+        integer :: fill = PATH_FILL_NORM
+        logical :: stroke = .true.
+    end type geom_path_t
+
     type, public :: shape_t
         !! A shape on a slide: its frame in EMU (914400 per inch) from the
         !! slide's top left, rotation in degrees, fill and outline (0xRRGGBB,
@@ -235,6 +252,13 @@ module fortdoc_model
         integer :: id = 0, appear = 0, leave = 0
         ! a chart: its index in the document's charts
         integer :: chart = 0
+        ! its outline as paths (a preset or custom geometry), empty for a
+        ! plain rectangle; the box its text is laid out in (left, top,
+        ! right, bottom in EMU from the frame's top left), and its
+        ! connection sites (x, y in EMU)
+        type(geom_path_t), allocatable :: paths(:)
+        integer(int64) :: text_box(4) = -1
+        real, allocatable :: sites(:, :)
     end type shape_t
 
     type, public :: slide_t
