@@ -218,6 +218,20 @@ module fortdoc_model
         logical :: stroke = .true.
     end type geom_path_t
 
+    type, public :: gradient_t
+        !! A gradient fill: its stops' colours (0xRRGGBB) at positions 0 to 1
+        !! along the gradient, which runs at `angle` degrees clockwise from
+        !! the x axis across the filled frame, its angle taken in the unit
+        !! square stretched to the frame when `scaled`, or, `radial`, from
+        !! `centre` (shares of the frame) out to its farthest corner; no
+        !! stops for none.
+        integer, allocatable :: colours(:)
+        real, allocatable :: at(:)
+        real :: angle = 0.0
+        logical :: scaled = .false., radial = .false.
+        real :: centre(2) = 0.5
+    end type gradient_t
+
     type, public :: shape_t
         !! A shape on a slide: its frame in EMU (914400 per inch) from the
         !! slide's top left, rotation in degrees, fill and outline (0xRRGGBB,
@@ -270,16 +284,20 @@ module fortdoc_model
         ! a connector: the ids of the shapes its start and end are glued to
         ! (0 for a loose end)
         integer :: glued_from = 0, glued_to = 0
+        ! a gradient fill (`fill` then holds its mean colour)
+        type(gradient_t) :: gradient
     end type shape_t
 
     type, public :: slide_t
-        !! A slide: its shapes in drawing order and background colour, and
+        !! A slide: its shapes in drawing order, its background colour,
+        !! picture (part name) or gradient (`background` its mean), and
         !! the clicks of its builds.
         integer, allocatable :: shapes(:)
         integer :: steps = 0
         integer :: background = int(z'FFFFFF')
         logical :: hidden = .false.
         character(len=:), allocatable :: background_image
+        type(gradient_t) :: background_gradient
     end type slide_t
 
     ! spreadsheets: cell kinds, horizontal alignments of cells
