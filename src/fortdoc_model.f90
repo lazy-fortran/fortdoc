@@ -224,6 +224,12 @@ module fortdoc_model
         integer :: table = 0
         integer, allocatable :: children(:)
         character(len=64) :: name = ""
+        ! a picture: the share of each edge cropped (left, top, right,
+        ! bottom), its opacity, brightness and contrast in thousandths of a
+        ! percent (DrawingML's alphaModFix and lum), and whether it is grey
+        real :: crop(4) = 0.0
+        integer :: alpha = 100000, bright = 0, contrast = 0
+        logical :: gray = .false.
         ! its id on the slide (p:cNvPr), the click that shows it and the one
         ! that removes it (0: shown from the start, never removed)
         integer :: id = 0, appear = 0, leave = 0
