@@ -352,6 +352,10 @@ module fortdoc_model
         character(len=80) :: from = "", to = "", by = ""
         ! scale (shares) from, to and by; rotation by in degrees
         real :: scale_from(2) = -1.0, scale_to(2) = -1.0, scale_by(2) = -1.0, turn_by = 0.0
+        ! a colour change: to a colour (0xRRGGBB, -1 none), or by a turn of
+        ! hue (degrees) and changes of saturation and lightness (shares)
+        integer :: colour_to = -1
+        real :: hsl_by(3) = 0.0
         ! a motion's path as points (x, y in shares of the slide from the
         ! shape's place), curves flattened
         real, allocatable :: path(:, :)
