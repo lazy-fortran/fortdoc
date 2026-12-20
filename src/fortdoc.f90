@@ -7,6 +7,7 @@ module fortdoc
     use fortdoc_edit
     use fortdoc_compare
     use fortdoc_symbol
+    use fortdoc_motion
     implicit none
     public
 end module fortdoc
