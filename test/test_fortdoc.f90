@@ -43,6 +43,7 @@ program test_fortdoc
     call check(d%n_paras == 0 .and. d%compat == 12, "an empty document")
     call check_build()
     call check_motion_points()
+    call check_shift_formula()
     call check_colors()
     call check_empty_arrays()
     call check_text_and_places()
@@ -410,5 +411,25 @@ contains
         call check(all(abs(p(:, 19) - [0.25, 0.3]) < 1e-6), "the curve's end")
         call check(all(abs(p(:, 20)) < 1e-6), "closed back to the start")
     end subroutine check_motion_points
+
+    subroutine check_shift_formula()
+        !! Formulas after rows and columns are inserted and deleted.
+        call check(shift_formula("SUM(A1:A10)+B5", "S", "S", .true., 3, 2) == "SUM(A1:A12)+B7", &
+            "two rows inserted at 3: a range grows, a cell below moves")
+        call check(shift_formula("$A$4*C2", "S", "S", .true., 3, 1) == "$A$5*C2", "fixed references move too")
+        call check(shift_formula("B3+B4", "S", "S", .true., 3, -1) == "#REF!+B3", &
+            "a deleted row's cell is #REF!, the one below moves up")
+        call check(shift_formula("SUM(A1:A10)", "S", "S", .true., 3, -2) == "SUM(A1:A8)", &
+            "a range loses its deleted rows")
+        call check(shift_formula("SUM(B1:D1)*D2", "S", "S", .false., 2, 1) == "SUM(C1:E1)*E2", &
+            "a column inserted before B")
+        call check(shift_formula("Other!A5+A5", "S", "Other", .true., 1, 1) == "Other!A6+A5", &
+            "only references to the changed sheet move")
+        call check(shift_formula("'My data'!A5&""A5""", "S", "My data", .true., 1, 1) == "'My data'!A6&""A5""", &
+            "a quoted sheet name; texts unchanged")
+        call check(shift_formula("SUM(A:A)+ROUND(A3,1)+PI()", "S", "S", .true., 2, 1) == &
+            "SUM(A:A)+ROUND(A4,1)+PI()", "whole columns, functions and numbers left alone")
+        call check(shift_formula("SUM(2:4)", "S", "S", .true., 3, 1) == "SUM(2:5)", "whole rows")
+    end subroutine check_shift_formula
 
 end program test_fortdoc
