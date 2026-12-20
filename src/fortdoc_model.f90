@@ -349,8 +349,9 @@ module fortdoc_model
         character(len=80) :: from = "", to = "", by = ""
         ! scale (shares) from, to and by; rotation by in degrees
         real :: scale_from(2) = -1.0, scale_to(2) = -1.0, scale_by(2) = -1.0, turn_by = 0.0
-        ! a motion's path (SVG-like M, L, C, Z in shares of the slide)
-        character(len=:), allocatable :: path
+        ! a motion's path as points (x, y in shares of the slide from the
+        ! shape's place), curves flattened
+        real, allocatable :: path(:, :)
     end type motion_t
 
     type, public :: effect_t
