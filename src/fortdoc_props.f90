@@ -45,6 +45,10 @@ module fortdoc_props
         integer :: position = UNSET      ! raised (lowered when negative), half points
         integer :: kern = UNSET          ! kerning from this size on, half points (0 none)
         integer :: scale = UNSET         ! width of the characters, percent (w:w)
+        ! a shadow behind the text: its colour (0xRRGGBB, -1 none), opacity in
+        ! thousandths of a percent, offset right and down and blur radius in
+        ! hundredths of a point
+        integer :: shadow = UNSET, shadow_alpha = 100000, shadow_dx = 0, shadow_dy = 0, shadow_blur = 0
         ! right-to-left text (w:rtl) and the complex-script font, size, bold
         ! and italic that it and Arabic or Hebrew characters take
         integer :: rtl = UNSET, size_cs = UNSET, bold_cs = UNSET, italic_cs = UNSET
@@ -118,6 +122,19 @@ contains
         r%position = pick(base%position, over%position)
         r%kern = pick(base%kern, over%kern)
         r%scale = pick(base%scale, over%scale)
+        if (over%shadow /= UNSET) then
+            r%shadow = over%shadow
+            r%shadow_alpha = over%shadow_alpha
+            r%shadow_dx = over%shadow_dx
+            r%shadow_dy = over%shadow_dy
+            r%shadow_blur = over%shadow_blur
+        else
+            r%shadow = base%shadow
+            r%shadow_alpha = base%shadow_alpha
+            r%shadow_dx = base%shadow_dx
+            r%shadow_dy = base%shadow_dy
+            r%shadow_blur = base%shadow_blur
+        end if
         r%rtl = pick(base%rtl, over%rtl)
         r%size_cs = pick(base%size_cs, over%size_cs)
         r%bold_cs = pick(base%bold_cs, over%bold_cs)
