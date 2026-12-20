@@ -272,6 +272,9 @@ module fortdoc_model
         integer :: table = 0
         integer, allocatable :: children(:)
         character(len=64) :: name = ""
+        ! what a click on it does in a slide show: next, previous, first,
+        ! last, end, slide:N (that slide) or url:ADDRESS ("" nothing)
+        character(len=256) :: action = ""
         ! a picture: the share of each edge cropped (left, top, right,
         ! bottom), its opacity, brightness and contrast in thousandths of a
         ! percent (DrawingML's alphaModFix and lum), and whether it is grey
