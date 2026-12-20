@@ -20,6 +20,16 @@ program test_fortdoc
     base%font_cs_theme = "minorBidi"
     r = merge_r(base, over)
     call check(r%font_ea == "SimSun" .and. r%font_cs_theme == "minorBidi", "script fonts unset keep the base's")
+    base%shadow = 0
+    base%shadow_dx = 200
+    over%shadow_dy = 300
+    r = merge_r(base, over)
+    call check(r%shadow == 0 .and. r%shadow_dx == 200 .and. r%shadow_dy == 0, &
+        "a text shadow taken whole from the base when the run sets none")
+    over%shadow = int(z'FF0000')
+    r = merge_r(base, over)
+    call check(r%shadow == int(z'FF0000') .and. r%shadow_dx == 0 .and. r%shadow_dy == 300, &
+        "a run's own text shadow replaces the base's whole")
     pb%n_tabs = 1
     pb%tab_pos(1) = 720
     pb%tab_kind(1) = TAB_LEFT
