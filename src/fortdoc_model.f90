@@ -325,6 +325,47 @@ module fortdoc_model
         integer :: fill_alpha = 100000
     end type shape_t
 
+    type, public :: motion_t
+        !! One property an animation effect changes: its kind ("set",
+        !! "filter", "anim", "scale", "rotate", "motion", "colour"), the
+        !! attribute (ppt_x, ppt_y, ppt_w, ppt_h, r, style.rotation,
+        !! style.opacity, style.visibility, drawProgress) or the filter
+        !! (fade, wipe(down), barn(inVertical), ...) with `out` for an exit,
+        !! its start and length in ms from the effect's start, its easing
+        !! (shares accelerating and decelerating), repeats and reversal.
+        character(len=16) :: kind = ""
+        character(len=32) :: attr = ""
+        character(len=40) :: filter = ""
+        logical :: out = .false.
+        integer :: start_ms = 0, dur_ms = 0
+        real :: accel = 0.0, decel = 0.0, repeats = 1.0
+        logical :: reverse = .false., discrete = .false.
+        ! key times (0 to 1) and their values as formulas of #ppt_x, #ppt_y,
+        ! #ppt_w, #ppt_h (shares of the slide) or texts (set's visible,
+        ! hidden), each with an optional formula of $ (the time between keys)
+        real, allocatable :: times(:)
+        character(len=80), allocatable :: values(:), formulas(:)
+        ! values without keys: from, to and by, as formulas
+        character(len=80) :: from = "", to = "", by = ""
+        ! scale (shares) from, to and by; rotation by in degrees
+        real :: scale_from(2) = -1.0, scale_to(2) = -1.0, scale_by(2) = -1.0, turn_by = 0.0
+        ! a motion's path (SVG-like M, L, C, Z in shares of the slide)
+        character(len=:), allocatable :: path
+    end type motion_t
+
+    type, public :: effect_t
+        !! An animation effect of a slide: the shape it moves (index of the
+        !! document's shapes) and, for text built by paragraph, the
+        !! paragraphs first..last (indices of the document's paragraphs, 0
+        !! for the whole shape); its class (entr, exit, emph, path), preset
+        !! and subtype, the click it runs on (0 as the slide opens) and its
+        !! start in ms after that click; then what it changes.
+        integer :: shape = 0, para_first = 0, para_last = 0
+        character(len=8) :: class = ""
+        integer :: preset = 0, subtype = 0, step = 0, start_ms = 0
+        type(motion_t), allocatable :: motions(:)
+    end type effect_t
+
     type, public :: slide_t
         !! A slide: its shapes in drawing order, its background colour,
         !! picture (part name) or gradient (`background` its mean), the
@@ -341,6 +382,14 @@ module fortdoc_model
         ! many milliseconds
         character(len=16) :: transition = ""
         integer :: transition_ms = 0
+        ! the transition's direction or kind (l, r, u, d, lu, horz, vert,
+        ! in, out, ...), whether it goes through black, and after how many
+        ! ms the show goes on by itself (-1 on a click only)
+        character(len=16) :: transition_dir = ""
+        logical :: through_black = .false.
+        integer :: advance_ms = -1
+        ! its animation effects
+        type(effect_t), allocatable :: effects(:)
     end type slide_t
 
     ! spreadsheets: cell kinds, horizontal alignments of cells
@@ -448,6 +497,8 @@ module fortdoc_model
         logical :: no_html_spacing = .false.
         ! a presentation: its slides, their shapes and the slide size (EMU)
         type(slide_t), allocatable :: slides(:)
+        ! a slide show that starts again after its last slide
+        logical :: show_loop = .false.
         type(shape_t), allocatable :: shapes(:)
         integer :: n_shapes = 0
         integer(int64) :: slide_w = 12192000, slide_h = 6858000
