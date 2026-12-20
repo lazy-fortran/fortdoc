@@ -365,6 +365,9 @@ module fortdoc_model
         !! and subtype, the click it runs on (0 as the slide opens) and its
         !! start in ms after that click; then what it changes.
         integer :: shape = 0, para_first = 0, para_last = 0
+        ! the shape whose clicks run it (an interactive sequence's trigger;
+        ! `step` then counts those clicks), 0 for the slide's own clicks
+        integer :: trigger = 0
         character(len=8) :: class = ""
         integer :: preset = 0, subtype = 0, step = 0, start_ms = 0
         type(motion_t), allocatable :: motions(:)
