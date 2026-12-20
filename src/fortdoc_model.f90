@@ -262,6 +262,10 @@ module fortdoc_model
         integer(int64) :: insets(4) = [91440_int64, 45720_int64, 91440_int64, 45720_int64]
         integer :: anchor = ANCHOR_TOP
         logical :: wrap = .true.            ! text wraps at the frame's width
+        ! the text turned a quarter clockwise (90), counterclockwise (270) or
+        ! not (0), and set in this many columns with this gap (EMU)
+        integer :: text_turn = 0, columns = 1
+        integer(int64) :: column_gap = 0
         real :: font_scale = 1.0, line_reduction = 0.0
         integer, allocatable :: blocks(:)
         character(len=:), allocatable :: image
@@ -274,6 +278,10 @@ module fortdoc_model
         real :: crop(4) = 0.0
         integer :: alpha = 100000, bright = 0, contrast = 0
         logical :: gray = .false.
+        ! recoloured: a duotone from its first colour in the shadows to its
+        ! second in the lights, and its first colour turned into its second
+        ! (made transparent when the second is -1); -1 first for none
+        integer :: duotone(2) = -1, recolour(2) = -1
         ! its id on the slide (p:cNvPr), the click that shows it and the one
         ! that removes it (0: shown from the start, never removed)
         integer :: id = 0, appear = 0, leave = 0
@@ -307,14 +315,20 @@ module fortdoc_model
 
     type, public :: slide_t
         !! A slide: its shapes in drawing order, its background colour,
-        !! picture (part name) or gradient (`background` its mean), and
-        !! the clicks of its builds.
+        !! picture (part name) or gradient (`background` its mean), the
+        !! clicks of its builds, its notes and its transition.
         integer, allocatable :: shapes(:)
         integer :: steps = 0
         integer :: background = int(z'FFFFFF')
         logical :: hidden = .false.
         character(len=:), allocatable :: background_image
         type(gradient_t) :: background_gradient
+        ! its speaker notes, as blocks of the document
+        integer, allocatable :: notes(:)
+        ! how it comes on (p:transition's effect, "" for a cut) and in how
+        ! many milliseconds
+        character(len=16) :: transition = ""
+        integer :: transition_ms = 0
     end type slide_t
 
     ! spreadsheets: cell kinds, horizontal alignments of cells
