@@ -67,6 +67,9 @@ module fortdoc_chart
         integer :: gap = 150, overlap = 0, hole = 50
         integer :: area_fill = int(z'FFFFFF'), plot_fill = -1, area_line = -1
         real :: text_size = 10.0
+        ! the plot area's place as laid out by hand (c:manualLayout): left,
+        ! top, width and height in shares of the chart (-1: automatic)
+        real :: plot(4) = -1.0
         logical :: vary_colors = .false.
         ! the theme's accent colours, in the order series take them
         integer :: palette(6) = [int(z'4472C4'), int(z'ED7D31'), int(z'A5A5A5'), int(z'FFC000'), &
