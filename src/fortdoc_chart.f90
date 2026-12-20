@@ -28,6 +28,13 @@ module fortdoc_chart
         real :: line_width = 0.0
         logical :: markers = .false., smooth = .false., no_line = .false.
         integer, allocatable :: point_fill(:)
+        ! data labels: the value, the share of the whole (pies) and the
+        ! category at each point
+        logical :: label_value = .false., label_percent = .false., label_category = .false.
+        ! pie slices pulled out from the centre, in percent of the radius:
+        ! all of them, and single points (-1 as the series)
+        integer :: explosion = 0
+        integer, allocatable :: point_explosion(:)
     end type series_t
 
     type, public :: axis_t
