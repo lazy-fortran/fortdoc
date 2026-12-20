@@ -309,6 +309,10 @@ module fortdoc_model
         type(gradient_t) :: gradient
         ! the shadow it casts
         type(shadow_t) :: shadow
+        ! a video or sound it plays (its part, "" none), whether it is a
+        ! video, and whether it starts by itself when its slide comes on
+        character(len=:), allocatable :: media
+        logical :: video = .false., autoplay = .false.
         ! its glow (colour, -1 none, opacity in thousandths of a percent,
         ! radius in points), soft edges (radius in points) and reflection
         ! (opacity at its top and at `reflect_end`, the share of the shape it
