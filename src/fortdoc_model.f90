@@ -309,6 +309,14 @@ module fortdoc_model
         type(gradient_t) :: gradient
         ! the shadow it casts
         type(shadow_t) :: shadow
+        ! its glow (colour, -1 none, opacity in thousandths of a percent,
+        ! radius in points), soft edges (radius in points) and reflection
+        ! (opacity at its top and at `reflect_end`, the share of the shape it
+        ! shows, and its distance below the shape in points; no reflection
+        ! when `reflect_end` is 0)
+        integer :: glow = -1, glow_alpha = 100000
+        real :: glow_radius = 0.0, soft_edge = 0.0
+        real :: reflect_start = 0.0, reflect_stop = 0.0, reflect_end = 0.0, reflect_dist = 0.0
         ! the fill's opacity in thousandths of a percent (100000 opaque)
         integer :: fill_alpha = 100000
     end type shape_t
