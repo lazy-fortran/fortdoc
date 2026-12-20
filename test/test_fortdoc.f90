@@ -430,6 +430,9 @@ contains
         call check(shift_formula("SUM(A:A)+ROUND(A3,1)+PI()", "S", "S", .true., 2, 1) == &
             "SUM(A:A)+ROUND(A4,1)+PI()", "whole columns, functions and numbers left alone")
         call check(shift_formula("SUM(2:4)", "S", "S", .true., 3, 1) == "SUM(2:5)", "whole rows")
+        call check(offset_formula("A1+$B$2+B$3+$C4+Other!D5", 2, 1) == "B3+$B$2+C$3+$C6+Other!E7", &
+            "a copy two rows down, one right: relative parts move, fixed ones stay")
+        call check(offset_formula("A1*2", -1, 0) == "#REF!*2", "a copy off the sheet's top")
     end subroutine check_shift_formula
 
 end program test_fortdoc
