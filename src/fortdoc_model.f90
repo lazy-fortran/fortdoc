@@ -326,6 +326,10 @@ module fortdoc_model
         real :: reflect_start = 0.0, reflect_stop = 0.0, reflect_end = 0.0, reflect_dist = 0.0
         ! the fill's opacity in thousandths of a percent (100000 opaque)
         integer :: fill_alpha = 100000
+        ! a bevel on its top face (a:sp3d/a:bevelT): its kind (circle,
+        ! angle, softRound, ...; "" none) and its width in EMU
+        character(len=16) :: bevel = ""
+        integer(int64) :: bevel_w = 0
     end type shape_t
 
     type, public :: motion_t
