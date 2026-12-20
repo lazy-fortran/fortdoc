@@ -429,6 +429,37 @@ module fortdoc_model
         character(len=:), allocatable :: text, formula
     end type sheet_cell_t
 
+    ! the kinds of conditional formats: a colour scale, a formula that is
+    ! true, a comparison of the cell's value, a data bar
+    integer, parameter, public :: COND_SCALE = 1, COND_EXPRESSION = 2, COND_CELL_IS = 3, COND_BAR = 4
+
+    type, public :: cond_format_t
+        !! A conditional format of ranges (first row, first column, last row,
+        !! last column, from 1). A colour scale has 2 or 3 points, each a kind
+        !! (min, max, num, percent, percentile), a value and a colour
+        !! (0xRRGGBB). An expression or comparison (operator between,
+        !! greaterThan, equal ...) has its formulas as written for the first
+        !! range's top left cell, and the look it gives: fill, font colour,
+        !! bold and italic (-1 unchanged).
+        integer :: kind = 0, priority = 0
+        logical :: stop = .false.
+        integer, allocatable :: ranges(:, :)
+        integer :: n_points = 0
+        character(len=12) :: point_kind(3) = ""
+        real(8) :: point_value(3) = 0
+        integer :: point_colour(3) = -1
+        character(len=:), allocatable :: formula, formula2
+        character(len=24) :: operator = ""
+        integer :: fill = -1, colour = -1, bold = -1, italic = -1
+    end type cond_format_t
+
+    type, public :: cell_look_t
+        !! What conditional formats make of a cell: its fill, font colour,
+        !! bold and italic (-1 as its style says).
+        integer :: row = 0, col = 0
+        integer :: fill = -1, colour = -1, bold = -1, italic = -1
+    end type cell_look_t
+
     type, public :: sheet_t
         !! A worksheet: its cells in reading order, column widths and row
         !! heights in points (0: the default), merged ranges (first row,
@@ -461,6 +492,10 @@ module fortdoc_model
         ! the range with filter buttons on its first row: first row, first
         ! column, last row, last column (0: none)
         integer :: filter(4) = 0
+        ! conditional formats, in priority order, and the looks they give
+        ! cells now (worked out by the application from the cells' values)
+        type(cond_format_t), allocatable :: conds(:)
+        type(cell_look_t), allocatable :: looks(:)
     end type sheet_t
 
     type, public :: document_t
