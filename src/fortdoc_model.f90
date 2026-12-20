@@ -456,6 +456,11 @@ module fortdoc_model
         ! drawings on the sheet (indices of the document's shapes), their
         ! frames in EMU from the top left of cell A1
         integer, allocatable :: shapes(:)
+        ! rows and columns frozen at the top and left when the sheet scrolls
+        integer :: freeze_rows = 0, freeze_cols = 0
+        ! the range with filter buttons on its first row: first row, first
+        ! column, last row, last column (0: none)
+        integer :: filter(4) = 0
     end type sheet_t
 
     type, public :: document_t
