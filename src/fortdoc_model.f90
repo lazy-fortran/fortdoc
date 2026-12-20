@@ -218,6 +218,16 @@ module fortdoc_model
         logical :: stroke = .true.
     end type geom_path_t
 
+    type, public :: shadow_t
+        !! A shadow cast behind a shape (DrawingML's outerShdw): its colour
+        !! (-1 for none) and opacity in thousandths of a percent, its blur
+        !! radius and its distance in points, the direction it falls in
+        !! degrees clockwise from the x axis, and its size in shares of the
+        !! shape's (sx, sy).
+        integer :: color = -1, alpha = 100000
+        real :: blur = 0.0, dist = 0.0, dir = 0.0, sx = 1.0, sy = 1.0
+    end type shadow_t
+
     type, public :: gradient_t
         !! A gradient fill: its stops' colours (0xRRGGBB) at positions 0 to 1
         !! along the gradient, which runs at `angle` degrees clockwise from
@@ -289,6 +299,8 @@ module fortdoc_model
         integer :: glued_from = 0, glued_to = 0
         ! a gradient fill (`fill` then holds its mean colour)
         type(gradient_t) :: gradient
+        ! the shadow it casts
+        type(shadow_t) :: shadow
         ! the fill's opacity in thousandths of a percent (100000 opaque)
         integer :: fill_alpha = 100000
     end type shape_t
