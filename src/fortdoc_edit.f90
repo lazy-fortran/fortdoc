@@ -6,7 +6,7 @@ module fortdoc_edit
     !! properties are named by the PROP_* and PARA_* codes below with values
     !! in points, 0xRRGGBB colours as six hex digits, and "on" or "off".
     use iso_fortran_env, only: int8, int64
-    use fortstd, only: status_t, builder_t
+    use fortstd, only: status_t, builder_t, status_fail, STD_ERR_ARGUMENT
     use fortdoc_model, only: document_t, RUN_TEXT, RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, &
         RUN_COLUMN_BREAK, CHANGE_DELETE, BLOCK_PARA, BLOCK_TABLE
     implicit none
@@ -51,6 +51,7 @@ module fortdoc_edit
         procedure(n_parts_i), deferred :: part_count
         procedure(part_i), deferred :: part_text
         procedure(restore_i), deferred :: restore
+        procedure :: page_setup => no_page_setup
     end type editable_t
 
     abstract interface
@@ -194,6 +195,17 @@ module fortdoc_edit
     public :: doc_para_text, doc_body_paras, doc_place_index, doc_place_at, doc_run_length, doc_next_cell
 
 contains
+
+    subroutine no_page_setup(d, width, height, margins, st)
+        !! Every section's page `width` by `height` points (landscape when
+        !! wider than high) with `margins` top, right, bottom and left in
+        !! points; a value below 0 keeps the section's own. Formats without
+        !! it say so.
+        class(editable_t), intent(inout) :: d
+        real, intent(in) :: width, height, margins(4)
+        type(status_t), intent(out) :: st
+        st = status_fail(STD_ERR_ARGUMENT, "this document's pages cannot be set up")
+    end subroutine no_page_setup
 
     function doc_para_text(d, k) result(s)
         !! Text of paragraph k without tracked deletions: tabs as TAB, breaks
