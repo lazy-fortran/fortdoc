@@ -42,6 +42,7 @@ program test_fortdoc
     call check(.not. st%ok() .and. len(data) == 0, "a document in memory has no pictures")
     call check(d%n_paras == 0 .and. d%compat == 12, "an empty document")
     call check_build()
+    call check_motion_points()
     call check_colors()
     call check_empty_arrays()
     call check_text_and_places()
@@ -397,4 +398,17 @@ contains
         failures = failures + 1
         print '(a)', "FAIL: " // what
     end subroutine check
+
+    subroutine check_motion_points()
+        !! A motion path: a move, a line, a relative line, a curve
+        !! flattened into 16 lines, and a close back to the start.
+        real, allocatable :: p(:, :)
+        call motion_points("M 0 0 L 0.25 0 l 0 0.1 C 0.25 0.2 0.25 0.2 0.25 0.3 Z E", p)
+        call check(size(p, 2) == 20, "a point for the move, each line, each piece of the curve and the close")
+        if (size(p, 2) /= 20) return
+        call check(all(abs(p(:, 3) - [0.25, 0.1]) < 1e-6), "a relative line from the point before")
+        call check(all(abs(p(:, 19) - [0.25, 0.3]) < 1e-6), "the curve's end")
+        call check(all(abs(p(:, 20)) < 1e-6), "closed back to the start")
+    end subroutine check_motion_points
+
 end program test_fortdoc
