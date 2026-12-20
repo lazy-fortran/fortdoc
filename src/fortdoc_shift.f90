@@ -6,23 +6,43 @@ module fortdoc_shift
     !! references to other sheets stay as they are.
     implicit none
     private
-    public :: shift_formula
+    public :: shift_formula, offset_formula
 
     ! a reference's row or column that is a whole row or column's other end
     integer, parameter :: WHOLE = -1
 
 contains
 
-    function shift_formula(f, here, target, rows, at, n) result(s)
+    function offset_formula(f, dr, dc) result(s)
+        !! Formula f copied dr rows down and dc columns right: its relative
+        !! references move with it, fixed ($) ones stay; references moved
+        !! off the sheet become #REF!.
+        character(*), intent(in) :: f
+        integer, intent(in) :: dr, dc
+        character(len=:), allocatable :: s
+        s = shift_formula(f, "", "", .true., 0, 0, dr, dc)
+    end function offset_formula
+
+    function shift_formula(f, here, target, rows, at, n, dr, dc) result(s)
         !! Formula f of a cell on sheet `here` after n rows (rows true) or
         !! columns were inserted (n > 0) or deleted (n < 0) on sheet
         !! `target`, from row or column `at` on.
         character(*), intent(in) :: f, here, target
         logical, intent(in) :: rows
         integer, intent(in) :: at, n
+        ! a copy's offset instead: relative references move by dr rows and
+        ! dc columns, on any sheet
+        integer, intent(in), optional :: dr, dc
         character(len=:), allocatable :: s, sheet, a, b
-        integer :: k, j, e
-        logical :: quoted, applies
+        integer :: k, j, e, odr, odc
+        logical :: quoted, applies, copying
+        copying = present(dr) .and. present(dc)
+        odr = 0
+        odc = 0
+        if (copying) then
+            odr = dr
+            odc = dc
+        end if
         s = ""
         k = 1
         quoted = .false.
@@ -87,7 +107,9 @@ contains
                     end if
                     applies = lower(sheet) == lower(target) .or. (len(sheet) == 0 .and. lower(here) == lower(target))
                     s = s // f(k:j - 1)
-                    if (applies) then
+                    if (copying) then
+                        s = s // copied(a, b)
+                    else if (applies) then
                         s = s // moved(a, b)
                     else
                         s = s // a
@@ -171,6 +193,36 @@ contains
             t = rebuilt(a, a1, a2)
             if (len(b) > 0) t = t // ":" // rebuilt(b, b1, b2)
         end function moved
+
+        function copied(a, b) result(t)
+            !! Corners a (and b) moved by the copy's offset where relative.
+            character(*), intent(in) :: a, b
+            character(len=:), allocatable :: t
+            t = corner_copied(a)
+            if (len(b) > 0) t = t // ":" // corner_copied(b)
+            if (index(t, "#REF!") > 0) t = "#REF!"
+        end function copied
+
+        function corner_copied(c) result(t)
+            character(*), intent(in) :: c
+            character(len=:), allocatable :: t
+            integer :: row, col, p
+            logical :: fix_col, fix_row
+            call split(c, row, col)
+            fix_col = c(1:1) == "$"
+            fix_row = .false.
+            do p = 2, len(c)
+                if (c(p:p) == "$") fix_row = .true.
+            end do
+            if (col == WHOLE .and. fix_col) fix_row = .true.
+            if (row /= WHOLE .and. .not. fix_row) row = row + odr
+            if (col /= WHOLE .and. .not. fix_col) col = col + odc
+            if ((row /= WHOLE .and. row < 1) .or. (col /= WHOLE .and. col < 1)) then
+                t = "#REF!"
+                return
+            end if
+            t = rebuilt(c, row, col)
+        end function corner_copied
 
         subroutine place(p, q, gone)
             !! A reference's first and last row (or column) p and q after
