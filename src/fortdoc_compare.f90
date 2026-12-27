@@ -11,7 +11,7 @@ module fortdoc_compare
     !! compares equal to the original when it looks the same.
     use fortstd, only: builder_t
     use fortdoc_props, only: rprops_t, pprops_t, border_t, tcprops_t, UNSET, ALIGN_LEFT, BORDER_NONE, merge_r
-    use fortdoc_model, only: document_t, table_t, section_t, VMERGE_NONE, VMERGE_RESTART, VMERGE_CONTINUE, RUN_TEXT, &
+    use fortdoc_model, only: document_t, table_t, VMERGE_NONE, VMERGE_RESTART, VMERGE_CONTINUE, RUN_TEXT, &
         doc_comment_range, &
         RUN_TAB, RUN_BREAK, RUN_PAGE_BREAK, RUN_COLUMN_BREAK, RUN_MATH, CHANGE_DELETE, CHANGE_NONE, CHANGE_INSERT, BLOCK_PARA, BLOCK_TABLE
     use fortmath_markup, only: noad_to_mathml
