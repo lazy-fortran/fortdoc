@@ -1,7 +1,7 @@
 # fortdoc
 
 The common document model of the lazy-fortran office stack. Readers of Word
-([fortooxml](https://github.com/lazy-fortran/fortooxml)) and, next,
+(fortooxml) and, next,
 OpenDocument, TeX and Typst fill it; layouts, views and writers read it, so
 every format shares one layout engine and one set of fixes.
 
